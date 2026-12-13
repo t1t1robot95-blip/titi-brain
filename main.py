@@ -1,12 +1,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 import os
 from google import genai
 
 app = FastAPI()
 
-# Permitir que la App de Titi (en tu teléfono) se conecte a este servidor
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -14,13 +14,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 🔴 IMPORTANTE: Configura tu llave de Gemini en Render (en la sección "Environment Variables")
-# y usa os.getenv para leerla aquí.
 os.environ["GEMINI_API_KEY"] = os.getenv("GEMINI_API_KEY", "PON_TU_LLAVE_AQUI")
 client = genai.Client()
 
 class Pregunta(BaseModel):
     texto: str
+
+# Esta ruta muestra la cara de Titi
+@app.get("/", response_class=HTMLResponse)
+def leer_cara():
+    with open("index.html", "r", encoding="utf-8") as f:
+        return f.read()
 
 @app.post("/preguntar")
 def preguntar(pregunta: Pregunta):
