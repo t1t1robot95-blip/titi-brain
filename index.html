@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <!-- Estas etiquetas hacen que se vea como una App real en el teléfono -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#000000">
+    <title>Titi</title>
+    <style>
+        body {
+            background-color: #000000;
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            touch-action: none; /* Evita hacer zoom sin querer */
+            user-select: none; /* Evita seleccionar texto al tocar */
+        }
+
+        /* Contenedor de la cara (Modo Siesta) */
+        #titi-contenedor {
+            opacity: 0.15; /* Brillo muy bajo (dormido) */
+            transition: opacity 1s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Contenedor de la cara (Modo Despierto) */
+        #titi-contenedor.despierto {
+            opacity: 1; /* Brillo máximo */
+        }
+
+        .cara {
+            filter: drop-shadow(0 0 15px #00FFFF);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="titi-contenedor">
+        <svg id="cara-svg" class="cara" width="350" height="350" viewBox="0 0 100 100" shape-rendering="crispEdges">
+            <!-- Ojos (Inician cerrados) -->
+            <g id="ojos">
+                <line id="ojo-izq" x1="20" y1="45" x2="40" y2="45" stroke="#00FFFF" stroke-width="4" stroke-linecap="round"/>
+                <line id="ojo-der" x1="60" y1="45" x2="80" y2="45" stroke="#00FFFF" stroke-width="4" stroke-linecap="round"/>
+            </g>
+            <!-- Boca -->
+            <rect id="boca" x="40" y="75" width="20" height="4" fill="#00FFFF" rx="2"/>
+        </svg>
+    </div>
+
+    <script>
+        const contenedor = document.getElementById('titi-contenedor');
+        const boca = document.getElementById('boca');
+        const ojos = document.getElementById('ojos');
+        
+        let despierto = false;
+        let hablando = false;
+        let timeoutDormir;
+
+        // 🛑 AQUÍ ESTÁ TU URL REAL DE RENDER
+        const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
+
+        // 1. Despertar al tocar la pantalla
+        document.body.addEventListener('click', () => {
+            if (!despierto) despertar();
+        });
+
+        function despertar() {
+            despierto = true;
+            contenedor.classList.add('despierto'); // Sube el brillo
+            
+            // Abrir los ojos (cambiar líneas por elipses con brillo)
+            ojos.innerHTML = `
+                <ellipse cx="30" cy="45" rx="12" ry="16" fill="#00FFFF" />
+                <ellipse cx="34" cy="40" rx="4" ry="6" fill="#FFFFFF" />
+                <ellipse cx="70" cy="45" rx="12" ry="16" fill="#00FFFF" />
+                <ellipse cx="74" cy="40" rx="4" ry="6" fill="#FFFFFF" />
+            `;
+            
+            hablar("Hola, te escucho.");
+            reiniciarTemporizadorDormir();
+        }
+
+        // 2. Volver a dormir (Ahorro de batería)
+        function reiniciarTemporizadorDormir() {
+            clearTimeout(timeoutDormir);
+            // Se duerme tras 30 segundos de silencio (ampliado para dar tiempo a pensar)
+            timeoutDormir = setTimeout(() => {
+                if (!hablando) {
+                    despierto = false;
+                    contenedor.classList.remove('despierto'); // Baja el brillo
+                    
+                    // Cerrar los ojos
+                    ojos.innerHTML = `
+                        <line x1="20" y1="45" x2="40" y2="45" stroke="#00FFFF" stroke-width="4" stroke-linecap="round"/>
+                        <line x1="60" y1="45" x2="80" y2="45" stroke="#00FFFF" stroke-width="4" stroke-linecap="round"/>
+                    `;
+                }
+            }, 30000); 
+        }
+
+        // 3. Hablar (Voz y animación de boca)
+        function hablar(texto) {
+            hablando = true;
+            const sintesis = window.speechSynthesis;
+            sintesis.cancel(); // Cancela cualquier voz anterior
+            
+            const utterance = new SpeechSynthesisUtterance(texto);
+            
+            // Buscar voz masculina en español
+            const voces = sintesis.getVoices();
+            const voz = voces.find(v => v.lang.includes('es') && (v.name.includes('Pablo') || v.name.includes('Raul') || v.name.includes('Jorge') || v.name.includes('Male')));
+            if (voz) utterance.voice = voz;
+            
+            utterance.pitch = 1.6; // Tono agudo (niño)
+            utterance.rate = 1.05;
+
+            // Animación de la boca
+            let abierta = false;
+            const animacion = setInterval(() => {
+                boca.setAttribute('height', abierta ? '4' : '10');
+                boca.setAttribute('y', abierta ? '75' : '72');
+                abierta = !abierta;
+            }, 250);
+
+            utterance.onend = () => {
+                clearInterval(animacion);
+                boca.setAttribute('height', '4');
+                boca.setAttribute('y', '75');
+                hablando = false;
+                reiniciarTemporizadorDormir();
+            };
+
+            sintesis.speak(utterance);
+        }
+
+        // 4. Micrófono (Escucha lo que dices)
+        function iniciarMicrofono() {
+            const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!Reconocimiento) {
+                hablar("Tu navegador no soporta el micrófono.");
+                return;
+            }
+            
+            const reconocimiento = new Reconocimiento();
+            reconocimiento.lang = 'es-ES';
+            reconocimiento.continuous = false; // Escucha una frase y se detiene
+
+            reconocimiento.onresult = async (event) => {
+                const texto = event.results[0][0].transcript;
+                console.log("Tú dijiste: ", texto);
+                
+                // Si el servidor gratuito está dormido, avisamos al usuario
+                hablar("Dame un segundo, estoy despertando mi cerebro en la nube...");
+
+                try {
+                    const respuesta = await fetch(URL_CEREBRO, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ texto: texto })
+                    });
+                    const datos = await respuesta.json();
+                    hablar(datos.respuesta);
+                } catch (error) {
+                    console.error(error);
+                    hablar("No puedo conectar con mi cerebro en la nube. Revisa el internet.");
+                }
+            };
+
+            reconocimiento.onerror = () => {
+                hablar("No te escuché bien. Tócame de nuevo.");
+            };
+
+            // Iniciar la escucha
+            reconocimiento.start();
+        }
+    </script>
+</body>
+</html>
