@@ -3,11 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#000000">
+    
+    <!-- AQUÍ LLAMAMOS AL ÍCONO Y PANTALLA COMPLETA -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/4712/4712035.png">
+    
     <title>Titi</title>
     <style>
-        body {
+        html, body {
             background-color: #000000;
             margin: 0;
+            padding: 0;
+            width: 100vw;
             height: 100vh;
             display: flex;
             flex-direction: column;
@@ -19,7 +29,7 @@
         }
 
         #titi-contenedor {
-            opacity: 0.2; /* Brillo bajo (dormido) */
+            opacity: 0.15;
             transition: opacity 1s ease;
             display: flex;
             flex-direction: column;
@@ -34,7 +44,6 @@
             filter: drop-shadow(0 0 15px #00FFFF);
         }
 
-        /* BOTÓN INVISIBLE GIGANTE: Obliga a Android a darnos el micrófono */
         #boton-hablar {
             position: absolute;
             top: 0; left: 0; width: 100%; height: 100%;
@@ -56,7 +65,6 @@
 </head>
 <body>
 
-    <!-- El botón invisible que captura el toque -->
     <button id="boton-hablar"></button>
 
     <div id="titi-contenedor">
@@ -79,13 +87,10 @@
         const textoAyuda = document.getElementById('texto-ayuda');
         
         let hablando = false;
-
-        // URL de tu cerebro en la nube
         const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
 
         boton.addEventListener('click', () => {
-            if (hablando) return; // Si Titi está hablando, ignoramos el toque
-            
+            if (hablando) return;
             despertar();
             iniciarMicrofono();
         });
@@ -93,8 +98,6 @@
         function despertar() {
             contenedor.classList.add('despierto');
             textoAyuda.style.display = 'none';
-            
-            // Ojos abiertos
             ojos.innerHTML = `
                 <ellipse cx="30" cy="45" rx="12" ry="16" fill="#00FFFF" />
                 <ellipse cx="34" cy="40" rx="4" ry="6" fill="#FFFFFF" />
@@ -116,14 +119,10 @@
             hablando = true;
             const sintesis = window.speechSynthesis;
             sintesis.cancel();
-            
             const utterance = new SpeechSynthesisUtterance(texto);
-            
-            // Buscar voz masculina en español
             const voces = sintesis.getVoices();
             const voz = voces.find(v => v.lang.includes('es') && (v.name.includes('Pablo') || v.name.includes('Raul') || v.name.includes('Jorge') || v.name.includes('Male')));
             if (voz) utterance.voice = voz;
-            
             utterance.pitch = 1.6;
             utterance.rate = 1.05;
 
@@ -139,18 +138,14 @@
                 boca.setAttribute('height', '4');
                 boca.setAttribute('y', '75');
                 hablando = false;
-                setTimeout(dormir, 5000); // Se duerme a los 5 segundos de terminar
+                setTimeout(dormir, 5000);
             };
-
             sintesis.speak(utterance);
         }
 
         function iniciarMicrofono() {
             const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!Reconocimiento) {
-                hablar("Tu navegador no soporta el micrófono.");
-                return;
-            }
+            if (!Reconocimiento) return;
             
             const reconocimiento = new Reconocimiento();
             reconocimiento.lang = 'es-ES';
@@ -159,7 +154,6 @@
             reconocimiento.onresult = async (event) => {
                 const texto = event.results[0][0].transcript;
                 hablar("Pensando...");
-
                 try {
                     const respuesta = await fetch(URL_CEREBRO, {
                         method: "POST",
@@ -176,7 +170,6 @@
             reconocimiento.onerror = () => {
                 hablar("No te escuché bien. Toca la pantalla de nuevo.");
             };
-
             reconocimiento.start();
         }
     </script>
