@@ -10,6 +10,10 @@
     <link rel="apple-touch-icon" href="/icono.png">
     <title>Titi</title>
     <style>
+        :root {
+            --color-titi: #00FFFF;
+        }
+
         html, body {
             background-color: #000000;
             margin: 0;
@@ -46,25 +50,43 @@
         }
 
         #titi-contenedor.fiesta {
-            animation: bailar 0.5s infinite alternate ease-in-out;
+            animation: bailar 0.35s infinite alternate ease-in-out;
         }
 
         @keyframes bailar {
-            0% { transform: rotate(-6deg) scale(1.05); }
-            100% { transform: rotate(6deg) scale(1.05); }
+            0% { transform: rotate(-7deg) scale(1.06); }
+            100% { transform: rotate(7deg) scale(1.06); }
         }
 
         .cara {
-            filter: drop-shadow(0 0 15px var(--color-titi, #00FFFF));
+            filter: drop-shadow(0 0 15px var(--color-titi));
             transition: filter 0.3s ease;
         }
 
-        /* Ojos y boca */
-        .ojo-lleno { fill: var(--color-titi, #00FFFF); }
-        .brillo { fill: #FFFFFF; }
-        .boca-rect { fill: var(--color-titi, #00FFFF); transition: all 0.15s; }
+        /* CORRECCIÓN SVG: colores por CSS para que líneas y curvas se vean siempre */
+        #ojos ellipse,
+        #ojos circle,
+        #ojos polygon,
+        #ojos rect {
+            fill: var(--color-titi);
+        }
 
-        /* Modo Navidad */
+        #ojos line,
+        #ojos path {
+            stroke: var(--color-titi);
+            fill: none;
+        }
+
+        .brillo {
+            fill: #FFFFFF !important;
+        }
+
+        #boca {
+            fill: var(--color-titi);
+            transition: all 0.15s;
+        }
+
+        /* Nieve Navidad */
         #nieve {
             position: absolute;
             top: 0; left: 0; width: 100%; height: 100%;
@@ -86,16 +108,17 @@
         /* Vómito arcoíris */
         #arcoiris {
             position: absolute;
-            top: 72%;
+            top: 74%;
             left: 50%;
             transform: translateX(-50%);
-            width: 30px;
+            width: 34px;
             height: 0;
-            border-radius: 12px;
+            border-radius: 0 0 16px 16px;
             display: none;
             z-index: 5;
             background: linear-gradient(to bottom, #ff0000, #ff9900, #ffff00, #00ff00, #0099ff, #6600ff, #ff00cc);
             transition: height 0.5s ease;
+            box-shadow: 0 0 15px rgba(255,255,255,0.6);
         }
 
         /* Glitch lore */
@@ -107,16 +130,16 @@
             z-index: 8;
             background: repeating-linear-gradient(
                 0deg,
-                rgba(255,255,255,0.12) 0px,
-                rgba(255,255,255,0.12) 2px,
+                rgba(255,255,255,0.15) 0px,
+                rgba(255,255,255,0.15) 2px,
                 transparent 2px,
                 transparent 6px
             );
             animation: temblar 0.1s infinite;
         }
         @keyframes temblar {
-            0% { transform: translate(1px, 1px); }
-            50% { transform: translate(-2px, -1px); }
+            0% { transform: translate(2px, 1px); }
+            50% { transform: translate(-2px, -2px); }
             100% { transform: translate(1px, -1px); }
         }
 
@@ -127,13 +150,14 @@
             font-size: 42px;
             margin-top: 15px;
             z-index: 6;
+            letter-spacing: 8px;
         }
 
         /* Píxel aburrimiento */
         #pixel-aburrido {
             position: absolute;
-            width: 12px;
-            height: 12px;
+            width: 14px;
+            height: 14px;
             background: #00FFFF;
             display: none;
             z-index: 6;
@@ -160,10 +184,12 @@
         #estado-extra {
             color: #00FFFF;
             position: absolute;
-            top: 20px;
-            font-size: 14px;
-            opacity: 0.7;
+            top: 18px;
+            font-size: 13px;
+            opacity: 0.75;
             z-index: 15;
+            text-align: center;
+            padding: 0 10px;
         }
     </style>
 </head>
@@ -189,7 +215,7 @@
 
             <!-- Boca -->
             <g id="zona-boca">
-                <rect id="boca" class="boca-rect" x="38" y="75" width="24" height="4" rx="2"/>
+                <rect id="boca" x="38" y="75" width="24" height="4" rx="2"/>
             </g>
         </svg>
 
@@ -201,7 +227,9 @@
 
     <script>
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js');
+            navigator.serviceWorker.register('/sw.js').then(reg => {
+                reg.update();
+            });
         }
 
         const contenedor = document.getElementById('titi-contenedor');
@@ -224,205 +252,242 @@
         let timerAburrimiento = null;
         let intervaloMirada = null;
         let rebotePixel = null;
-        let modoBebeActivo = false;
+        let timerEmocion = null;
 
         const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
 
         // ==========================================
-        // DIBUJAR OJOS Y ESTADOS
+        // DIBUJAR OJOS
         // ==========================================
         function ojosAbiertos(px = 0, py = 0) {
             ojosG.innerHTML = `
-                <ellipse cx="30" cy="45" rx="12" ry="16" class="ojo-lleno" />
+                <ellipse cx="30" cy="45" rx="12" ry="16" />
                 <ellipse cx="${34 + px}" cy="${40 + py}" rx="4" ry="6" class="brillo" />
-                <ellipse cx="70" cy="45" rx="12" ry="16" class="ojo-lleno" />
+                <ellipse cx="70" cy="45" rx="12" ry="16" />
                 <ellipse cx="${74 + px}" cy="${40 + py}" rx="4" ry="6" class="brillo" />
             `;
         }
 
         function ojosCerrados() {
             ojosG.innerHTML = `
-                <line x1="19" y1="45" x2="41" y2="45" stroke="var(--color-titi, #00FFFF)" stroke-width="4" stroke-linecap="round"/>
-                <line x1="59" y1="45" x2="81" y2="45" stroke="var(--color-titi, #00FFFF)" stroke-width="4" stroke-linecap="round"/>
+                <line x1="19" y1="45" x2="41" y2="45" stroke-width="4" stroke-linecap="round"/>
+                <line x1="59" y1="45" x2="81" y2="45" stroke-width="4" stroke-linecap="round"/>
             `;
         }
 
         function ojosFelices() {
             ojosG.innerHTML = `
-                <path d="M 19 48 Q 30 34 41 48" stroke="var(--color-titi, #00FFFF)" stroke-width="4" fill="none" stroke-linecap="round"/>
-                <path d="M 59 48 Q 70 34 81 48" stroke="var(--color-titi, #00FFFF)" stroke-width="4" fill="none" stroke-linecap="round"/>
+                <path d="M 19 48 Q 30 34 41 48" stroke-width="4" stroke-linecap="round"/>
+                <path d="M 59 48 Q 70 34 81 48" stroke-width="4" stroke-linecap="round"/>
             `;
         }
 
         function ojosSorpresa() {
             ojosG.innerHTML = `
-                <circle cx="30" cy="43" r="16" class="ojo-lleno"/>
-                <circle cx="32" cy="39" r="5" fill="#FFFFFF"/>
-                <circle cx="70" cy="43" r="16" class="ojo-lleno"/>
-                <circle cx="72" cy="39" r="5" fill="#FFFFFF"/>
+                <circle cx="30" cy="43" r="16"/>
+                <circle cx="32" cy="39" r="5" class="brillo"/>
+                <circle cx="70" cy="43" r="16"/>
+                <circle cx="72" cy="39" r="5" class="brillo"/>
             `;
         }
 
         function ojosAmor() {
             ojosG.innerHTML = `
-                <text x="18" y="55" font-size="26" fill="#FF4DA6">♥</text>
-                <text x="58" y="55" font-size="26" fill="#FF4DA6">♥</text>
+                <text x="16" y="55" font-size="28" fill="#FF4DA6">♥</text>
+                <text x="56" y="55" font-size="28" fill="#FF4DA6">♥</text>
             `;
         }
 
         function ojosEnojados() {
             ojosG.innerHTML = `
-                <polygon points="18,38 42,46 42,56 18,52" class="ojo-lleno"/>
-                <polygon points="82,38 58,46 58,56 82,52" class="ojo-lleno"/>
+                <polygon points="18,36 42,46 42,56 18,52"/>
+                <polygon points="82,36 58,46 58,56 82,52"/>
             `;
         }
 
         function ojosTristes() {
             ojosG.innerHTML = `
-                <ellipse cx="30" cy="46" rx="11" ry="13" class="ojo-lleno"/>
-                <ellipse cx="70" cy="46" rx="11" ry="13" class="ojo-lleno"/>
-                <line x1="18" y1="34" x2="38" y2="39" stroke="var(--color-titi, #00FFFF)" stroke-width="3"/>
-                <line x1="82" y1="34" x2="62" y2="39" stroke="var(--color-titi, #00FFFF)" stroke-width="3"/>
+                <ellipse cx="30" cy="46" rx="11" ry="13"/>
+                <ellipse cx="70" cy="46" rx="11" ry="13"/>
+                <line x1="18" y1="34" x2="38" y2="39" stroke-width="3"/>
+                <line x1="82" y1="34" x2="62" y2="39" stroke-width="3"/>
             `;
         }
 
         function ojosGuino() {
             ojosG.innerHTML = `
-                <ellipse cx="30" cy="45" rx="12" ry="16" class="ojo-lleno"/>
-                <ellipse cx="34" cy="40" rx="4" ry="6" fill="#FFF"/>
-                <line x1="59" y1="45" x2="81" y2="45" stroke="var(--color-titi, #00FFFF)" stroke-width="4" stroke-linecap="round"/>
+                <ellipse cx="30" cy="45" rx="12" ry="16"/>
+                <ellipse cx="34" cy="40" rx="4" ry="6" class="brillo"/>
+                <line x1="59" y1="45" x2="81" y2="45" stroke-width="4" stroke-linecap="round"/>
             `;
         }
 
         function ojosPensando() {
             ojosG.innerHTML = `
-                <ellipse cx="30" cy="43" rx="11" ry="14" class="ojo-lleno"/>
-                <ellipse cx="33" cy="36" rx="4" ry="5" fill="#FFF"/>
-                <ellipse cx="70" cy="46" rx="9" ry="11" class="ojo-lleno"/>
-                <ellipse cx="72" cy="40" rx="3" ry="4" fill="#FFF"/>
+                <ellipse cx="30" cy="43" rx="11" ry="14"/>
+                <ellipse cx="33" cy="36" rx="4" ry="5" class="brillo"/>
+                <ellipse cx="70" cy="46" rx="9" ry="11"/>
+                <ellipse cx="72" cy="40" rx="3" ry="4" class="brillo"/>
             `;
         }
 
         // ==========================================
-        // CAMBIAR EMOCIÓN
+        // APLICAR EMOCIÓN / ANIMACIÓN
         // ==========================================
         function aplicarEmocion(emocion) {
+            if (timerEmocion) clearTimeout(timerEmocion);
+
             document.documentElement.style.setProperty('--color-titi', '#00FFFF');
             contenedor.classList.remove('fiesta');
             gorroNavidad.style.display = 'none';
             nieve.style.display = 'none';
             bebePanel.style.display = 'none';
-            modoBebeActivo = false;
+            arcoiris.style.display = 'none';
+            arcoiris.style.height = '0px';
+            glitch.style.display = 'none';
 
             switch (emocion) {
                 case 'feliz':
                     ojosFelices();
                     boca.setAttribute('width', '26');
                     boca.setAttribute('height', '8');
+                    boca.setAttribute('y', '73');
                     break;
+
                 case 'sorpresa':
                     ojosSorpresa();
                     boca.setAttribute('width', '12');
                     boca.setAttribute('height', '12');
                     boca.setAttribute('rx', '6');
+                    boca.setAttribute('y', '72');
                     break;
+
                 case 'amor':
                     ojosAmor();
                     boca.setAttribute('width', '22');
                     boca.setAttribute('height', '6');
+                    boca.setAttribute('y', '74');
                     break;
+
                 case 'enojado':
                 case 'alerta':
                     document.documentElement.style.setProperty('--color-titi', '#FF3333');
                     ojosEnojados();
                     boca.setAttribute('width', '24');
                     boca.setAttribute('height', '4');
+                    boca.setAttribute('y', '75');
                     break;
+
                 case 'triste':
                     document.documentElement.style.setProperty('--color-titi', '#3399FF');
                     ojosTristes();
                     boca.setAttribute('width', '18');
                     boca.setAttribute('height', '4');
+                    boca.setAttribute('y', '75');
                     break;
+
                 case 'confundido':
                     ojosGuino();
                     boca.setAttribute('width', '16');
                     boca.setAttribute('height', '4');
+                    boca.setAttribute('y', '75');
                     break;
+
                 case 'guino':
                     ojosGuino();
                     boca.setAttribute('width', '22');
                     boca.setAttribute('height', '6');
+                    boca.setAttribute('y', '74');
                     break;
+
                 case 'pensando':
                     ojosPensando();
                     boca.setAttribute('width', '10');
                     boca.setAttribute('height', '4');
+                    boca.setAttribute('y', '75');
                     break;
+
                 case 'fiesta':
                     contenedor.classList.add('fiesta');
                     ojosFelices();
                     boca.setAttribute('width', '26');
                     boca.setAttribute('height', '8');
+                    boca.setAttribute('y', '73');
                     iniciarColoresFiesta();
                     break;
+
                 case 'vomito':
                     ojosCerrados();
                     boca.setAttribute('width', '20');
                     boca.setAttribute('height', '10');
+                    boca.setAttribute('y', '72');
                     arcoiris.style.display = 'block';
-                    setTimeout(() => { arcoiris.style.height = '140px'; }, 50);
-                    setTimeout(() => {
+                    setTimeout(() => { arcoiris.style.height = '150px'; }, 80);
+                    timerEmocion = setTimeout(() => {
                         arcoiris.style.height = '0px';
-                        setTimeout(() => { arcoiris.style.display = 'none'; ojosAbiertos(); }, 400);
-                    }, 2200);
+                        setTimeout(() => {
+                            arcoiris.style.display = 'none';
+                            if (!hablando) ojosAbiertos();
+                        }, 400);
+                    }, 2400);
                     break;
+
                 case 'navidad':
                     document.documentElement.style.setProperty('--color-titi', '#FF3333');
                     gorroNavidad.style.display = 'block';
                     nieve.style.display = 'block';
                     ojosFelices();
+                    boca.setAttribute('width', '24');
+                    boca.setAttribute('height', '8');
+                    boca.setAttribute('y', '73');
                     crearNieve();
                     break;
+
                 case 'glitch':
                     document.documentElement.style.setProperty('--color-titi', '#CC66FF');
                     ojosAbiertos();
                     glitch.style.display = 'block';
-                    setTimeout(() => { glitch.style.display = 'none'; }, 1000);
+                    timerEmocion = setTimeout(() => { glitch.style.display = 'none'; }, 1200);
                     break;
+
                 case 'bebe':
                     document.documentElement.style.setProperty('--color-titi', '#66FF99');
-                    modoBebeActivo = true;
                     bebePanel.style.display = 'block';
                     ojosFelices();
-                    boca.setAttribute('width', '10');
-                    boca.setAttribute('height', '10');
-                    boca.setAttribute('rx', '5');
+                    boca.setAttribute('width', '12');
+                    boca.setAttribute('height', '12');
+                    boca.setAttribute('rx', '6');
+                    boca.setAttribute('y', '72');
                     break;
+
                 default:
                     ojosAbiertos();
                     boca.setAttribute('width', '24');
                     boca.setAttribute('height', '4');
+                    boca.setAttribute('rx', '2');
+                    boca.setAttribute('y', '75');
                     break;
             }
         }
 
         function iniciarColoresFiesta() {
-            const colores = ['#00FFFF', '#FF00AA', '#FFFF00', '#00FF66', '#FF6600'];
+            const colores = ['#00FFFF', '#FF00AA', '#FFFF00', '#00FF66', '#FF6600', '#CC66FF'];
             let i = 0;
             const intFiesta = setInterval(() => {
                 document.documentElement.style.setProperty('--color-titi', colores[i % colores.length]);
                 i++;
-            }, 300);
+            }, 250);
+
+            // parar a los 9 segundos
             setTimeout(() => {
                 clearInterval(intFiesta);
                 document.documentElement.style.setProperty('--color-titi', '#00FFFF');
-            }, 8000);
+            }, 9000);
         }
 
         function crearNieve() {
             nieve.innerHTML = '';
-            for (let i = 0; i < 18; i++) {
+            for (let i = 0; i < 20; i++) {
                 const copo = document.createElement('div');
                 copo.className = 'copo';
                 copo.innerText = '❄';
@@ -438,18 +503,17 @@
         // ==========================================
         function despertar() {
             despierto = true;
+            clearTimeout(timerDormir);
             detenerAburrimiento();
             contenedor.classList.add('despierto');
             textoAyuda.style.display = 'none';
+            aplicarEmocion('normal');
             ojosAbiertos();
-            boca.setAttribute('width', '24');
-            boca.setAttribute('height', '4');
-            boca.setAttribute('rx', '2');
-            // Mirada errante cada cierto tiempo
+
             if (intervaloMirada) clearInterval(intervaloMirada);
             intervaloMirada = setInterval(() => {
                 if (!hablando && despierto) {
-                    const px = (Math.random() * 4) - 2;
+                    const px = (Math.random() * 5) - 2.5;
                     const py = (Math.random() * 2) - 1;
                     ojosAbiertos(px, py);
                 }
@@ -461,22 +525,27 @@
             clearInterval(intervaloMirada);
             contenedor.classList.remove('despierto');
             textoAyuda.style.display = 'block';
-            ojosCerrados();
-            aplicarEmocion('normal');
-            ojosCerrados();
             gorroNavidad.style.display = 'none';
             nieve.style.display = 'none';
+            bebePanel.style.display = 'none';
+            arcoiris.style.display = 'none';
+            glitch.style.display = 'none';
+            contenedor.classList.remove('fiesta');
+            document.documentElement.style.setProperty('--color-titi', '#00FFFF');
+            ojosCerrados();
             iniciarAburrimiento();
         }
 
         function iniciarAburrimiento() {
             detenerAburrimiento();
+            // Después de 15 segundos de inactividad, sale el píxel aburrido
             timerAburrimiento = setTimeout(() => {
-                if (!despierto || hablando) return;
+                if (despierto || hablando) return;
                 pixelAburrido.style.display = 'block';
-                let x = 10, y = 10, vx = 2, vy = 1.5;
-                const w = window.innerWidth - 20;
-                const h = window.innerHeight - 20;
+
+                let x = 20, y = 20, vx = 3, vy = 2;
+                const w = window.innerWidth - 24;
+                const h = window.innerHeight - 24;
 
                 rebotePixel = setInterval(() => {
                     x += vx; y += vy;
@@ -484,13 +553,8 @@
                     if (y <= 0 || y >= h) vy *= -1;
                     pixelAburrido.style.left = x + 'px';
                     pixelAburrido.style.top = y + 'px';
-
-                    // Los ojos siguen al píxel
-                    const px = (x / w - 0.5) * 6;
-                    const py = (y / h - 0.5) * 4;
-                    ojosAbiertos(px, py);
-                }, 40);
-            }, 10000); // después de 10s sin actividad
+                }, 50);
+            }, 15000);
         }
 
         function detenerAburrimiento() {
@@ -505,21 +569,26 @@
         function hablar(texto) {
             hablando = true;
             detenerAburrimiento();
+            clearTimeout(timerDormir);
+
             const sintesis = window.speechSynthesis;
             sintesis.cancel();
+
             const utterance = new SpeechSynthesisUtterance(texto);
             const voces = sintesis.getVoices();
             const voz = voces.find(v => v.lang.includes('es') && (v.name.includes('Pablo') || v.name.includes('Raul') || v.name.includes('Jorge') || v.name.includes('Male')));
             if (voz) utterance.voice = voz;
+
             utterance.lang = 'es-ES';
             utterance.pitch = 1.6;
             utterance.rate = 1.05;
 
             let abierta = false;
             if (animacionBoca) clearInterval(animacionBoca);
+
             animacionBoca = setInterval(() => {
-                boca.setAttribute('height', abierta ? '4' : '10');
-                boca.setAttribute('y', abierta ? '75' : '72');
+                boca.setAttribute('height', abierta ? '5' : '11');
+                boca.setAttribute('y', abierta ? '74' : '71');
                 abierta = !abierta;
             }, 220);
 
@@ -528,9 +597,13 @@
                 boca.setAttribute('height', '4');
                 boca.setAttribute('y', '75');
                 hablando = false;
-                timerDormir = setTimeout(() => { if (despierto) dormir(); }, 12000);
-                iniciarAburrimiento();
+
+                // Titi se queda despierto 35 segundos tras terminar de hablar
+                timerDormir = setTimeout(() => {
+                    if (despierto && !hablando) dormir();
+                }, 35000);
             };
+
             sintesis.speak(utterance);
         }
 
@@ -540,6 +613,7 @@
                 hablar("Tu navegador no soporta el micrófono.");
                 return;
             }
+
             const reconocimiento = new Reconocimiento();
             reconocimiento.lang = 'es-ES';
             reconocimiento.continuous = false;
@@ -547,7 +621,10 @@
             reconocimiento.onresult = async (event) => {
                 const texto = event.results[0][0].transcript;
                 estadoExtra.innerText = "Tú: " + texto;
+
+                // Animación de "pensando"
                 aplicarEmocion('pensando');
+                clearTimeout(timerDormir);
 
                 try {
                     const respuesta = await fetch(URL_CEREBRO, {
@@ -556,7 +633,11 @@
                         body: JSON.stringify({ texto: texto })
                     });
                     const datos = await respuesta.json();
+
+                    // Aplicamos la emoción que devolvió el cerebro
                     aplicarEmocion(datos.emocion || 'normal');
+
+                    // Hablamos
                     hablar(datos.respuesta);
                 } catch (error) {
                     aplicarEmocion('triste');
@@ -568,6 +649,7 @@
                 aplicarEmocion('confundido');
                 hablar("No te escuché bien. Toca la pantalla de nuevo.");
             };
+
             reconocimiento.start();
         }
 
@@ -578,8 +660,9 @@
             iniciarMicrofono();
         });
 
-        // Inicio en modo siesta
+        // Iniciar en modo siesta
         ojosCerrados();
+        iniciarAburrimiento();
     </script>
 </body>
 </html>
