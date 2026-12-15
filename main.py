@@ -139,13 +139,16 @@ def preguntar(pregunta: Pregunta):
         return {"respuesta": resp_local, "emocion": emocion_local}
 
     # 3. Gemini con emoción JSON
-    prompt = f"""
+        prompt = f"""
     {FAMILIA}
 
-    Devuelve SOLO un JSON válido:
-    {{"respuesta": "texto breve sin emojis ni asteriscos", "emocion": "normal|feliz|sorpresa|enojado|triste|amor|confundido|guino"}}
+    Instrucciones:
+    - Responde de forma natural, cálida y con un poco más de detalle (2 a 4 oraciones).
+    - NO uses emojis, asteriscos ni describas acciones físicas.
+    - Devuelve SOLO un JSON válido con este formato exacto:
+    {{"respuesta": "tu texto aquí", "emocion": "normal|feliz|sorpresa|enojado|triste|amor|confundido|guino"}}
 
-    Usuario: {texto}
+    Usuario dice: {texto}
     """
     try:
         response = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
