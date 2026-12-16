@@ -290,6 +290,45 @@
             reconocimiento.onresult = async (event) => {
                 escuchando = false;
                 const texto = event.results[0][0].transcript;
+                                const tLower = texto.toLowerCase().trim();
+
+                // --- MODO PRUEBA DE ANIMACIONES ---
+                const ANIMACIONES_BOOP = [
+                    'idle','bored','input','sleep','wake','observe','think','ponder',
+                    'spin','wrap','wave','bloom','cross','shape','affirm','success',
+                    'failure','refuse','inspect','wary','bow','shake','love','surprise',
+                    'angry','smug','wink','dizzy','bounce','fly-left','fly-right',
+                    'fly-up','fly-down','sneeze','puppy-eyes','doze','beat'
+                ];
+
+                // 1) Decir: "Titi, muestra tus animaciones" -> pasa una por una
+                if (tLower.includes('muéstrame tus animaciones') || tLower.includes('muestrame tus animaciones') || tLower.includes('modo exhibición') || tLower.includes('showroom')) {
+                    hablar("Mira todas mis animaciones.");
+                    let i = 0;
+                    const ciclo = setInterval(() => {
+                        if (i >= ANIMACIONES_BOOP.length) {
+                            clearInterval(ciclo);
+                            estadoExtra.innerText = '';
+                            aplicarEmocion('normal');
+                            return;
+                        }
+                        const anim = ANIMACIONES_BOOP[i];
+                        estadoExtra.innerText = "Animación: " + anim;
+                        jugarExpresion(anim);
+                        i++;
+                    }, 1800);
+                    return;
+                }
+
+                // 2) Decir: "Titi, prueba spin" / "Titi, prueba wave" / "Titi, prueba bloom"
+                const matchPrueba = tLower.match(/prueba(?:r)?\s+([a-z\-]+)/);
+                if (matchPrueba) {
+                    const anim = matchPrueba[1];
+                    estadoExtra.innerText = "Animación: " + anim;
+                    jugarExpresion(anim);
+                    return;
+                }
+                // --- FIN MODO PRUEBA ---
                 estadoExtra.innerText = "Tú: " + texto;
                 aplicarEmocion('pensando');
                 clearTimeout(timerDormir);
