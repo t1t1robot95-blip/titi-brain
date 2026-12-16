@@ -18,30 +18,59 @@
             overflow: hidden; touch-action: none; user-select: none;
             font-family: monospace;
         }
+
         #avatar {
             opacity: 0.25;
             transition: opacity 0.6s ease;
             width: 82vmin; height: 82vmin;
             max-width: 680px; max-height: 680px;
         }
-        #avatar.despierto { opacity: 1; }
+
+        #avatar.despierto {
+            opacity: 1;
+        }
 
         #boton-hablar {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: transparent; border: none; z-index: 20;
-        }
-        #texto-ayuda {
-            color: #A9C7D9; position: absolute; bottom: 22px;
-            font-size: 14px; opacity: 0.75; z-index: 15; text-align: center;
-        }
-        #estado-extra {
-            color: #A9C7D9; position: absolute; top: 16px;
-            font-size: 14px; opacity: 0.9; z-index: 15; text-align: center; padding: 0 12px;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: transparent;
+            border: none;
+            z-index: 20;
         }
 
-        #nieve { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; display: none; z-index: 2; }
-        .copo { position: absolute; color: #FFFFFF; font-size: 18px; animation: caer linear infinite; }
-        @keyframes caer { 0% { transform: translateY(-20px); opacity: 0.9; } 100% { transform: translateY(100vh); opacity: 0.2; } }
+        #texto-ayuda {
+            color: #A9C7D9;
+            position: absolute;
+            bottom: 22px;
+            font-size: 14px;
+            opacity: 0.75;
+            z-index: 15;
+            text-align: center;
+        }
+
+        #estado-extra {
+            color: #A9C7D9;
+            position: absolute;
+            top: 16px;
+            font-size: 14px;
+            opacity: 0.9;
+            z-index: 15;
+            text-align: center;
+            padding: 0 12px;
+        }
+
+        #nieve {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; display: none; z-index: 2;
+        }
+        .copo {
+            position: absolute; color: #FFFFFF; font-size: 18px;
+            animation: caer linear infinite;
+        }
+        @keyframes caer {
+            0% { transform: translateY(-20px); opacity: 0.9; }
+            100% { transform: translateY(100vh); opacity: 0.2; }
+        }
 
         #arcoiris {
             position: absolute; top: 62%; left: 50%; transform: translateX(-50%);
@@ -87,12 +116,17 @@
         let despierto = false;
         let escuchando = false;
         let reconocimiento = null;
-        let timerDormir = null;
         let enExhibicion = false;
+
+        // ⏱️ Tiempos de inactividad
+        const TIEMPO_CABEZADA_MS = 45000; // 45 s: empieza a parpadear / doze
+        const TIEMPO_DORMIR_MS = 60000;   // 60 s: duerme
+
+        let timerCabezada = null;
+        let timerDormir = null;
 
         const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
 
-        // Mapeo ampliado de emociones -> animaciones reales de BoopFace
         const MAPA_EMOCIONES = {
             'normal': 'idle',
             'feliz': 'success',
@@ -218,14 +252,45 @@
             escuchando = false;
         }
 
+        // ==========================================
+        // TEMPORIZADOR DE INACTIVIDAD (CABEZADA + DORMIR)
+        // ==========================================
+        function cancelarTemporizadoresDormir() {
+            clearTimeout(timerCabezada);
+            clearTimeout(timerDormir);
+        }
+
+        function programarDormirPorInactividad() {
+            cancelarTemporizadoresDormir();
+            if (!despierto || hablando || escuchando || enExhibicion) return;
+
+            // A los 45 s: cabezada / parpadeo lento
+            timerCabezada = setTimeout(() => {
+                if (despierto && !hablando && !escuchando && !enExhibicion) {
+                    jugarExpresion('doze');
+                }
+            }, TIEMPO_CABEZADA_MS);
+
+            // A los 60 s: dormir
+            timerDormir = setTimeout(() => {
+                if (despierto && !hablando && !escuchando && !enExhibicion) {
+                    dormir();
+                }
+            }, TIEMPO_DORMIR_MS);
+        }
+
         function despertar() {
             despierto = true;
-            clearTimeout(timerDormir);
+            cancelarTemporizadoresDormir();
             avatar.classList.add('despierto');
             textoAyuda.style.display = 'none';
             jugarExpresion('wake');
+
             setTimeout(() => {
-                if (!enExhibicion) aplicarEmocion('normal');
+                if (!enExhibicion) {
+                    aplicarEmocion('normal');
+                    programarDormirPorInactividad();
+                }
             }, 600);
         }
 
@@ -233,15 +298,15 @@
             if (enExhibicion) return;
             despierto = false;
             detenerMicrofono();
+            cancelarTemporizadoresDormir();
             avatar.classList.remove('despierto');
             textoAyuda.style.display = 'block';
             aplicarEmocion('dormido');
         }
 
-        // Hablar SIN pisar la emoción elegida
         function hablar(texto, emocionMantenida = null) {
             hablando = true;
-            clearTimeout(timerDormir);
+            cancelarTemporizadoresDormir();
             detenerMicrofono();
 
             const sintesis = window.speechSynthesis;
@@ -256,7 +321,6 @@
             utterance.pitch = 1.55;
             utterance.rate = 1.05;
 
-            // Si nos pasan una emoción, la dejamos activa mientras habla
             if (emocionMantenida) {
                 aplicarEmocion(emocionMantenida);
             }
@@ -272,9 +336,7 @@
                     }, 500);
                 }
 
-                timerDormir = setTimeout(() => {
-                    if (despierto && !hablando && !escuchando) dormir();
-                }, 35000);
+                programarDormirPorInactividad();
             };
 
             sintesis.speak(utterance);
@@ -284,6 +346,7 @@
             if (enExhibicion) return;
             enExhibicion = true;
             detenerMicrofono();
+            cancelarTemporizadoresDormir();
             avatar.classList.add('despierto');
             textoAyuda.style.display = 'none';
             estadoExtra.innerText = "🎬 MODO EXHIBICIÓN: mostrando todas las animaciones...";
@@ -295,6 +358,7 @@
                     enExhibicion = false;
                     estadoExtra.innerText = "✅ Exhibición terminada. Toca la pantalla para hablar.";
                     aplicarEmocion('normal');
+                    programarDormirPorInactividad();
                     return;
                 }
                 const item = CATALOGO_ANIMACIONES[i];
@@ -306,12 +370,14 @@
 
         function probarAnimacionPorFrase(textoUsuario) {
             const t = textoUsuario.toLowerCase();
+
             if (t.includes('modo exhibición') || t.includes('modo exhibicion') ||
                 t.includes('muestra tus animaciones') || t.includes('muéstrame tus animaciones') ||
                 t.includes('todas las animaciones') || t.includes('showroom')) {
                 iniciarExhibicion();
                 return true;
             }
+
             if (t.includes('prueba ') || t.includes('muestra ') || t.includes('muéstrame ')) {
                 for (const item of CATALOGO_ANIMACIONES) {
                     if (t.includes(item.frase) || t.includes(item.nombre)) {
@@ -334,6 +400,7 @@
             }
 
             detenerMicrofono();
+            cancelarTemporizadoresDormir();
 
             reconocimiento = new Reconocimiento();
             reconocimiento.lang = 'es-ES';
@@ -348,9 +415,10 @@
                 escuchando = false;
                 const texto = event.results[0][0].transcript;
                 estadoExtra.innerText = "Tú: " + texto;
-                clearTimeout(timerDormir);
+                cancelarTemporizadoresDormir();
 
                 if (probarAnimacionPorFrase(texto)) {
+                    programarDormirPorInactividad();
                     return;
                 }
 
@@ -374,16 +442,17 @@
 
             reconocimiento.onerror = (event) => {
                 escuchando = false;
+
                 if (event.error === 'no-speech' || event.error === 'aborted') {
-                    timerDormir = setTimeout(() => {
-                        if (despierto && !hablando && !enExhibicion) dormir();
-                    }, 20000);
+                    programarDormirPorInactividad();
                     return;
                 }
+
                 if (event.error === 'not-allowed') {
                     hablar("Necesito permiso para el micrófono. Toca la pantalla y permite el micrófono.", 'triste');
                     return;
                 }
+
                 aplicarEmocion('confundido');
                 hablar("No te escuché bien. Toca la pantalla de nuevo.", 'confundido');
             };
@@ -392,16 +461,25 @@
                 reconocimiento.start();
             } catch (e) {
                 escuchando = false;
+                programarDormirPorInactividad();
             }
         }
 
+        // Al tocar la pantalla: despertar si dormía y activar micrófono
         boton.addEventListener('click', () => {
             if (hablando || enExhibicion) return;
-            clearTimeout(timerDormir);
-            if (!despierto) despertar();
-            iniciarMicrofono();
+
+            if (!despierto) {
+                despertar();
+                setTimeout(() => {
+                    if (despierto && !hablando) iniciarMicrofono();
+                }, 650);
+            } else {
+                iniciarMicrofono();
+            }
         });
 
+        // Estado inicial: dormido
         aplicarEmocion('dormido');
     </script>
 </body>
