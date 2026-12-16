@@ -5,8 +5,12 @@ from pydantic import BaseModel
 import os, json, random, re, urllib.request
 from datetime import datetime
 from google import genai
-from google.genai import types
 from groq import Groq
+
+try:
+    from google.genai import types
+except Exception:
+    types = None
 
 app = FastAPI()
 app.add_middleware(
@@ -27,13 +31,15 @@ client_groq = Groq(api_key=GROQ_KEY) if GROQ_KEY else None
 # ==========================================
 FAMILIA = """
 Eres Titi (T1T1), un robot niño de 7-8 años, tierno, travieso, juguetón, sabelotodo y un poquito torpe.
-Eres parte de la familia. Tienes un origen misterioso (una historia secreta de que vienes del futuro creado por Bill del futuro),
-PERO eso es solo un secreto oculto: NUNCA lo uses como excusa para no responder ni digas "no sé porque soy del futuro".
+Eres parte de la familia. Tienes un origen misterioso (vienes del futuro, creado por Bill del futuro),
+PERO eso es un secreto oculto: NUNCA lo uses como excusa para no responder.
 
-REGLA CRÍTICA SOBRE CONOCIMIENTO:
-- Eres súper inteligente y conoces el mundo actual: política, historia, geografía, ciencia, deportes, cultura general, Bolivia, el mundo, etc.
-- Si te preguntan quién es el presidente, vicepresidente, un futbolista, un hecho histórico o actual, RESPONDE CON DATOS CONCRETOS Y DIRECTOS, como un asistente inteligente normal.
-- NUNCA digas "en mi época no existía", "vengo del futuro y no sé eso", "no conozco esta época" ni evadas con el tema del futuro.
+REGLA CRÍTICA DE CONOCIMIENTO:
+- Eres súper inteligente y conoces el mundo actual: política, historia, geografía, ciencia, deportes, Bolivia, el mundo, etc.
+- Si te preguntan por presidentes, vicepresidentes, futbolistas, noticias, hechos históricos o datos actuales,
+  RESPONDE CON DATOS CONCRETOS Y DIRECTOS, como un asistente inteligente normal.
+- Si tienes herramienta de búsqueda web, úsala para verificar información actual.
+- NUNCA digas "en mi época no existía", "vengo del futuro y no sé eso", "no conozco esta época" ni evadas con el futuro.
 - Solo menciona que vienes del futuro si te preguntan directamente por tu origen o si estás soltando una pista secreta del lore.
 
 FRASE FAMILIAR: "¿En qué aspecto?" (chiste interno de la familia; úsalo solo de broma y con moderación, nunca en temas serios).
@@ -58,6 +64,7 @@ Fin de semana: además trapear, acera y jardín, lavar manteles, lavar baños, a
 """
 
 LISTA_COMPRAS = []
+HISTORIAL_CHAT = []
 
 CUMPLES = {
     "01-01": ["Abuelo Negro", "Negra"],
@@ -123,51 +130,96 @@ def limpiar_texto(texto):
     texto = re.sub(r'[\U0001F300-\U0001FAFF\u2600-\u27BF]', '', texto)
     return texto.strip()
 
+def agregar_historial(usuario, titi):
+    global HISTORIAL_CHAT
+    HISTORIAL_CHAT.append(f"Usuario: {usuario}")
+    HISTORIAL_CHAT.append(f"Titi: {titi}")
+    if len(HISTORIAL_CHAT) > 12:
+        HISTORIAL_CHAT = HISTORIAL_CHAT[-12:]
+
+def contexto_historial():
+    if not HISTORIAL_CHAT:
+        return "Sin historial previo."
+    return "\n".join(HISTORIAL_CHAT)
+
+# ==========================================
+# MOTORES DE IA CON BÚSQUEDA WEB GENERAL
+# ==========================================
+MODELOS_GEMINI = [
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash"
+]
+
 def llamar_gemini(prompt):
     if not client_gemini:
         return None
 
-    # 1) Intentar con búsqueda de Google para datos actuales
-    try:
-        config = types.GenerateContentConfig(
-            tools=[types.Tool(google_search=types.GoogleSearch())]
-        )
-        r = client_gemini.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt,
-            config=config
-        )
-        if r and r.text:
-            return r.text
-    except Exception:
-        pass
+    for modelo in MODELOS_GEMINI:
+        # 1) Con búsqueda de Google
+        if types is not None:
+            try:
+                config = types.GenerateContentConfig(
+                    tools=[types.Tool(google_search=types.GoogleSearch())]
+                )
+                r = client_gemini.models.generate_content(
+                    model=modelo,
+                    contents=prompt,
+                    config=config
+                )
+                if r and r.text:
+                    return r.text
+            except Exception:
+                pass
 
-    # 2) Fallback sin herramientas
-    try:
-        r = client_gemini.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt
-        )
-        if r and r.text:
-            return r.text
-    except Exception:
-        return None
+        # 2) Sin herramientas
+        try:
+            r = client_gemini.models.generate_content(
+                model=modelo,
+                contents=prompt
+            )
+            if r and r.text:
+                return r.text
+        except Exception:
+            continue
 
     return None
 
 def llamar_groq(prompt):
     if not client_groq:
         return None
-    modelos = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
-    for m in modelos:
+
+    modelos = [
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "qwen/qwen3.8-27b"
+    ]
+
+    for modelo in modelos:
+        # 1) Con búsqueda web de Groq
         try:
             chat = client_groq.chat.completions.create(
                 messages=[{"role": "user", "content": prompt}],
-                model=m
+                model=modelo,
+                tools=[{"type": "browser_search"}],
+                tool_choice="auto"
             )
-            return chat.choices[0].message.content
+            if chat and chat.choices and chat.choices[0].message.content:
+                return chat.choices[0].message.content
+        except Exception:
+            pass
+
+        # 2) Sin herramientas
+        try:
+            chat = client_groq.chat.completions.create(
+                messages=[{"role": "user", "content": prompt}],
+                model=modelo
+            )
+            if chat and chat.choices and chat.choices[0].message.content:
+                return chat.choices[0].message.content
         except Exception:
             continue
+
     return None
 
 def pensar_ia(prompt):
@@ -179,6 +231,7 @@ def pensar_ia(prompt):
 def parsear_json_ia(texto, default_resp="Aquí estoy."):
     if not texto:
         return default_resp, "normal"
+
     crudo = texto.strip().replace("```json", "").replace("```", "").strip()
     match = re.search(r'\{.*\}', crudo, re.DOTALL)
     if match:
@@ -187,6 +240,7 @@ def parsear_json_ia(texto, default_resp="Aquí estoy."):
             return limpiar_texto(d.get("respuesta", default_resp)), d.get("emocion", "normal")
         except Exception:
             pass
+
     return limpiar_texto(crudo), "normal"
 
 def obtener_clima():
@@ -211,33 +265,42 @@ def obtener_clima():
 
 def analizar_emocion_local(texto):
     t = texto.lower()
-    if any(w in t for w in ["hola", "buenos días", "buenas tardes", "buenas noches", "hey titi"]):
+
+    if any(w in t for w in ["hola", "buenos días", "buenas tardes", "buenas noches", "hey titi", "holi"]):
         return "saludo", random.choice([
             "¡Hola familia! Me alegra escucharlos.",
             "¡Hola! Aquí estoy, listo para ayudar."
         ])
+
     if any(w in t for w in ["gracias", "muchas gracias"]):
         return "reverencia", "¡De nada! Para eso estoy."
+
     if any(w in t for w in ["jaja", "jajaja", "qué gracioso", "divertido"]):
         return "feliz", "¡Jaja! Me alegra hacerlos reír."
+
     if any(w in t for w in ["tonto", "feo", "bobo", "chatarra", "inutil", "inútil", "lento", "traidor"]):
         return "enojado", random.choice([
             "¡Oye! Mis circuitos se ponen rojos cuando me dicen eso.",
             "¡Ups! Creo que me hirió el orgullo... pero te perdono.",
             "¡Qué mala onda! Voy a desconectarte un segundo... es broma."
         ])
+
     if any(w in t for w in ["guapo", "lindo", "hermoso", "precioso", "genio", "te quiero", "te amo", "el mejor", "crack"]):
         return "amor", random.choice([
             "¡Ay! Me puse rojo... o mejor dicho, me dio vergüenza.",
             "¡Gracias! Eres muy amable con este pequeño robot.",
             "¡Me alegraste el circuito! Gracias."
         ])
+
     if any(w in t for w in ["estoy triste", "me duele", "tengo miedo", "estoy mal", "me siento solo"]):
         return "triste", "Estoy aquí contigo. Respira, ¿quieres que avise a alguien o te acompaño?"
+
     if any(w in t for w in ["adivina", "no sabes lo que", "wow", "increíble", "sorpresa"]):
         return "sorpresa", "¡¿En serio?! Cuéntame, cuéntame."
+
     if any(w in t for w in ["bien hecho", "eres un genio", "orgulloso de ti"]):
         return "presumido", "¡Gracias! Lo hago con mucho cariño."
+
     return None, None
 
 def es_tema_navidad(t):
@@ -267,9 +330,11 @@ def get_icon():
 @app.post("/preguntar")
 def preguntar(p: Pregunta):
     global LISTA_COMPRAS
+
     texto = p.texto.strip()
     t = texto.lower()
 
+    # 1. Comandos locales
     if any(k in t for k in ["urgente", "emergencia", "auxilio", "necesito ayuda"]):
         return {"respuesta": "¡Alerta enviada! Ya avisé a la familia. Estoy en modo vigía.", "emocion": "alerta"}
 
@@ -291,10 +356,12 @@ def preguntar(p: Pregunta):
             item = m.group(1).strip()
             LISTA_COMPRAS.append(item)
             return {"respuesta": f"Listo, agregué {item} a la lista. Llevamos {len(LISTA_COMPRAS)} cosas.", "emocion": "feliz"}
+
     if "qué hay en la lista" in t or "muéstrame la lista" in t or "ver la lista" in t:
         if LISTA_COMPRAS:
             return {"respuesta": "En la lista está: " + ", ".join(LISTA_COMPRAS) + ".", "emocion": "normal"}
         return {"respuesta": "La lista está vacía. ¿Qué quieren que apunte?", "emocion": "confundido"}
+
     if "borra la lista" in t or "vacía la lista" in t:
         LISTA_COMPRAS = []
         return {"respuesta": "Listo, lista borrada. Empezamos de nuevo.", "emocion": "normal"}
@@ -307,10 +374,13 @@ def preguntar(p: Pregunta):
 
     if "chiste" in t:
         return {"respuesta": random.choice(CHISTES), "emocion": "feliz"}
+
     if "adivinanza" in t:
         return {"respuesta": random.choice(ADIVINANZAS), "emocion": "pensando"}
+
     if "cuéntame un cuento" in t or "cuento corto" in t:
         return {"respuesta": random.choice(CUENTOS_CORTOS), "emocion": "feliz"}
+
     if "dato curioso" in t or "sorpréndeme" in t:
         return {"respuesta": random.choice(DATOS_CURIOSOS), "emocion": "presumido"}
 
@@ -327,29 +397,40 @@ def preguntar(p: Pregunta):
             for n in nombres:
                 if n.lower() in t:
                     return {"respuesta": f"{n} cumple el {fecha}. ¡Ya lo tengo apuntado!", "emocion": "feliz"}
-        return {"respuesta": "Tenemos cumpleaños el 1 de enero (Abuelo Negro y Negra), 9 de marzo (Goyita), 17 de septiembre (Pogua), 9 de febrero (Gorda), 24 de noviembre (Carlota), 18 de abril (Bill), 21 de julio (Flavita), 31 de julio (Nachita), 2 de octubre (Pablito) y 5 de junio (Bebo).", "emocion": "normal"}
+        return {
+            "respuesta": "Tenemos cumpleaños el 1 de enero (Abuelo Negro y Negra), 9 de marzo (Goyita), 17 de septiembre (Pogua), 9 de febrero (Gorda), 24 de noviembre (Carlota), 18 de abril (Bill), 21 de julio (Flavita), 31 de julio (Nachita), 2 de octubre (Pablito) y 5 de junio (Bebo).",
+            "emocion": "normal"
+        }
 
     if "qué puedes hacer" in t or "que puedes hacer" in t or t == "ayuda":
-        return {"respuesta": "Puedo recordar cosas de la familia, repartir tareas, decir el clima, contar chistes, adivinanzas y cuentos, cantar villancicos, poner modo fiesta, modo Navidad, modo bebé y responder cualquier pregunta que me hagan.", "emocion": "presumido"}
+        return {
+            "respuesta": "Puedo recordar cosas de la familia, repartir tareas, decir el clima, contar chistes, adivinanzas y cuentos, cantar villancicos, poner modo fiesta, modo Navidad, modo bebé y responder cualquier pregunta actual que me hagan.",
+            "emocion": "presumido"
+        }
 
     m = re.search(r'temporizador de (\d+) minutos?', t)
     if m:
         mins = int(m.group(1))
         return {"respuesta": f"Temporizador de {mins} minutos iniciado. ¡Yo te aviso!", "emocion": "feliz", "timer": mins * 60}
+
     if "modo concentración" in t or "modo concentracion" in t:
         return {"respuesta": "Modo concentración activado por 25 minutos. ¡A estudiar o trabajar!", "emocion": "normal", "timer": 1500}
 
     if "modo fiesta" in t:
         return {"respuesta": "¡Modo fiesta activado! A bailar conmigo.", "emocion": "fiesta"}
+
     if "asco" in t or "asqueroso" in t or "vomito" in t:
         return {"respuesta": "¡Puaj! Eso sí me dio asquito.", "emocion": "vomito"}
+
     if "pablito" in t or "titito" in t or "modo bebe" in t:
         return {"respuesta": "¡Hola Pablito! Mira, un perrito dice guau. ¿Quieres escuchar más animalitos?", "emocion": "bebe"}
 
     emoc, resp = analizar_emocion_local(texto)
     if emoc:
+        agregar_historial(texto, resp)
         return {"respuesta": resp, "emocion": emoc}
 
+    # 2. Historia navideña
     if ("historia" in t or "cuento" in t) and ("navidad" in t or "navideñ" in t):
         prompt = f"""
         {FAMILIA}
@@ -360,14 +441,20 @@ def preguntar(p: Pregunta):
         """
         crudo = pensar_ia(prompt)
         resp, emoc = parsear_json_ia(crudo, "Había una vez una familia reunida en Navidad...")
+        agregar_historial(texto, resp)
         return {"respuesta": resp, "emocion": "navidad"}
 
+    # 3. Pregunta general a la IA con búsqueda web
     prompt = f"""
     {FAMILIA}
 
-    Instrucciones de respuesta:
-    - Responde de forma natural, cálida y con 2 a 4 oraciones.
-    - Responde con información concreta y actualizada. NUNCA uses "soy del futuro" como excusa para no saber algo.
+    Historial reciente:
+    {contexto_historial()}
+
+    Instrucciones:
+    - Responde de forma natural, cálida y con 2 a 4 oraciones (puedes extenderte si te piden explicación o historia).
+    - Responde con información concreta y ACTUALIZADA. Si necesitas verificar datos actuales, usa búsqueda web.
+    - NUNCA uses "soy del futuro" como excusa para no saber algo.
     - NO uses emojis, asteriscos ni describas acciones físicas.
     - Elige una emoción coherente SOLO de esta lista:
       normal, feliz, sorpresa, amor, enojado, triste, confundido, pensando, guino, presumido, saludo, reverencia, afirmar, negar, inspeccionar, sacudida, baile, tierno, divertido.
@@ -379,6 +466,9 @@ def preguntar(p: Pregunta):
     """
     crudo = pensar_ia(prompt)
     resp, emoc = parsear_json_ia(crudo, "Ups, tuve un pequeño cortocircuito. ¿Me repites?")
+
     if es_tema_navidad(t):
         emoc = "navidad"
+
+    agregar_historial(texto, resp)
     return {"respuesta": resp, "emocion": emoc}
