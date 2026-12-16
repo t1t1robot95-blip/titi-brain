@@ -30,6 +30,36 @@
             opacity: 1;
         }
 
+        /* Panel sutil de Modo Siesta: hora, fecha y clima */
+        #panel-siesta {
+            position: absolute;
+            top: 26px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            color: #6E93AD;
+            font-size: 15px;
+            letter-spacing: 1px;
+            opacity: 0.85;
+            transition: opacity 0.6s ease;
+            z-index: 10;
+            pointer-events: none;
+            padding: 0 14px;
+            text-align: center;
+        }
+
+        /* Se oculta cuando Titi está despierto */
+        #avatar.despierto ~ #panel-siesta {
+            opacity: 0;
+        }
+
+        #panel-siesta .sep {
+            opacity: 0.45;
+        }
+
         #boton-hablar {
             position: absolute;
             top: 0; left: 0; width: 100%; height: 100%;
@@ -51,7 +81,7 @@
         #estado-extra {
             color: #A9C7D9;
             position: absolute;
-            top: 16px;
+            top: 58px;
             font-size: 14px;
             opacity: 0.9;
             z-index: 15;
@@ -95,6 +125,15 @@
         wake-on="interaction">
     </boop-face>
 
+    <!-- Panel de Modo Siesta (visible solo cuando duerme) -->
+    <div id="panel-siesta">
+        <span id="reloj-siesta">--:--</span>
+        <span class="sep">·</span>
+        <span id="fecha-siesta">Cargando fecha...</span>
+        <span class="sep">·</span>
+        <span id="clima-siesta">Cargando clima...</span>
+    </div>
+
     <div id="estado-extra"></div>
     <div id="texto-ayuda">[ Toca la pantalla para hablar ]</div>
 
@@ -112,16 +151,18 @@
         const nieve = document.getElementById('nieve');
         const arcoiris = document.getElementById('arcoiris');
 
+        const relojSiesta = document.getElementById('reloj-siesta');
+        const fechaSiesta = document.getElementById('fecha-siesta');
+        const climaSiesta = document.getElementById('clima-siesta');
+
         let hablando = false;
         let despierto = false;
         let escuchando = false;
         let reconocimiento = null;
         let enExhibicion = false;
 
-        // ⏱️ Tiempos de inactividad
-        const TIEMPO_CABEZADA_MS = 45000; // 45 s: empieza a parpadear / doze
-        const TIEMPO_DORMIR_MS = 60000;   // 60 s: duerme
-
+        const TIEMPO_CABEZADA_MS = 45000;
+        const TIEMPO_DORMIR_MS = 60000;
         let timerCabezada = null;
         let timerDormir = null;
 
@@ -198,6 +239,78 @@
             { nombre: 'beat', frase: 'latido' }
         ];
 
+        // ==========================================
+        // RELOJ, FECHA Y CLIMA EN MODO SIESTA
+        // ==========================================
+        function actualizarRelojSiesta() {
+            const ahora = new Date();
+            const hh = String(ahora.getHours()).padStart(2, '0');
+            const mm = String(ahora.getMinutes()).padStart(2, '0');
+            relojSiesta.innerText = `${hh}:${mm}`;
+
+            try {
+                const fechaTexto = ahora.toLocaleDateString('es-BO', {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'short'
+                });
+                fechaSiesta.innerText = fechaTexto.charAt(0).toUpperCase() + fechaTexto.slice(1).replace('.', '');
+            } catch (e) {
+                fechaSiesta.innerText = `${ahora.getDate()}/${ahora.getMonth() + 1}`;
+            }
+        }
+
+        function descripcionClima(codigo) {
+            const mapa = {
+                0: 'Despejado',
+                1: 'May. despejado',
+                2: 'Parcial',
+                3: 'Nublado',
+                45: 'Niebla',
+                48: 'Niebla helada',
+                51: 'Llovizna',
+                53: 'Llovizna',
+                55: 'Llovizna',
+                61: 'Lluvia ligera',
+                63: 'Lluvia',
+                65: 'Lluvia fuerte',
+                71: 'Nieve ligera',
+                73: 'Nieve',
+                75: 'Nieve fuerte',
+                80: 'Chubascos',
+                81: 'Chubascos',
+                82: 'Chubascos fuertes',
+                95: 'Tormenta',
+                96: 'Tormenta c/ granizo',
+                99: 'Tormenta fuerte'
+            };
+            return mapa[codigo] || 'Variable';
+        }
+
+        async function cargarClimaSiesta() {
+            try {
+                const url = "https://api.open-meteo.com/v1/forecast?latitude=-17.7833&longitude=-63.1821&current_weather=true&timezone=America/La_Paz";
+                const resp = await fetch(url);
+                const data = await resp.json();
+                const cw = data.current_weather;
+                if (cw && typeof cw.temperature === 'number') {
+                    const temp = Math.round(cw.temperature);
+                    const desc = descripcionClima(cw.weathercode);
+                    climaSiesta.innerText = `${temp}°C ${desc}`;
+                }
+            } catch (e) {
+                climaSiesta.innerText = '';
+            }
+        }
+
+        actualizarRelojSiesta();
+        setInterval(actualizarRelojSiesta, 15000);
+        cargarClimaSiesta();
+        setInterval(cargarClimaSiesta, 15 * 60 * 1000); // cada 15 min
+
+        // ==========================================
+        // ANIMACIONES Y LÓGICA
+        // ==========================================
         function jugarExpresion(nombre) {
             if (!avatar || typeof avatar.play !== 'function') return;
             try {
@@ -252,9 +365,6 @@
             escuchando = false;
         }
 
-        // ==========================================
-        // TEMPORIZADOR DE INACTIVIDAD (CABEZADA + DORMIR)
-        // ==========================================
         function cancelarTemporizadoresDormir() {
             clearTimeout(timerCabezada);
             clearTimeout(timerDormir);
@@ -264,14 +374,12 @@
             cancelarTemporizadoresDormir();
             if (!despierto || hablando || escuchando || enExhibicion) return;
 
-            // A los 45 s: cabezada / parpadeo lento
             timerCabezada = setTimeout(() => {
                 if (despierto && !hablando && !escuchando && !enExhibicion) {
                     jugarExpresion('doze');
                 }
             }, TIEMPO_CABEZADA_MS);
 
-            // A los 60 s: dormir
             timerDormir = setTimeout(() => {
                 if (despierto && !hablando && !escuchando && !enExhibicion) {
                     dormir();
@@ -284,6 +392,7 @@
             cancelarTemporizadoresDormir();
             avatar.classList.add('despierto');
             textoAyuda.style.display = 'none';
+            estadoExtra.innerText = '';
             jugarExpresion('wake');
 
             setTimeout(() => {
@@ -301,7 +410,9 @@
             cancelarTemporizadoresDormir();
             avatar.classList.remove('despierto');
             textoAyuda.style.display = 'block';
+            estadoExtra.innerText = '';
             aplicarEmocion('dormido');
+            actualizarRelojSiesta();
         }
 
         function hablar(texto, emocionMantenida = null) {
@@ -327,7 +438,6 @@
 
             utterance.onend = () => {
                 hablando = false;
-
                 if (enExhibicion) return;
 
                 if (despierto) {
@@ -335,7 +445,6 @@
                         if (despierto && !hablando && !enExhibicion) iniciarMicrofono();
                     }, 500);
                 }
-
                 programarDormirPorInactividad();
             };
 
@@ -370,14 +479,12 @@
 
         function probarAnimacionPorFrase(textoUsuario) {
             const t = textoUsuario.toLowerCase();
-
             if (t.includes('modo exhibición') || t.includes('modo exhibicion') ||
                 t.includes('muestra tus animaciones') || t.includes('muéstrame tus animaciones') ||
                 t.includes('todas las animaciones') || t.includes('showroom')) {
                 iniciarExhibicion();
                 return true;
             }
-
             if (t.includes('prueba ') || t.includes('muestra ') || t.includes('muéstrame ')) {
                 for (const item of CATALOGO_ANIMACIONES) {
                     if (t.includes(item.frase) || t.includes(item.nombre)) {
@@ -442,17 +549,14 @@
 
             reconocimiento.onerror = (event) => {
                 escuchando = false;
-
                 if (event.error === 'no-speech' || event.error === 'aborted') {
                     programarDormirPorInactividad();
                     return;
                 }
-
                 if (event.error === 'not-allowed') {
                     hablar("Necesito permiso para el micrófono. Toca la pantalla y permite el micrófono.", 'triste');
                     return;
                 }
-
                 aplicarEmocion('confundido');
                 hablar("No te escuché bien. Toca la pantalla de nuevo.", 'confundido');
             };
@@ -465,10 +569,8 @@
             }
         }
 
-        // Al tocar la pantalla: despertar si dormía y activar micrófono
         boton.addEventListener('click', () => {
             if (hablando || enExhibicion) return;
-
             if (!despierto) {
                 despertar();
                 setTimeout(() => {
@@ -479,7 +581,6 @@
             }
         });
 
-        // Estado inicial: dormido
         aplicarEmocion('dormido');
     </script>
 </body>
