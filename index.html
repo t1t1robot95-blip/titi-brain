@@ -26,7 +26,7 @@
         }
 
         #avatar {
-            opacity: 0.25; /* Modo siesta */
+            opacity: 0.25;
             transition: opacity 0.6s ease;
             width: 82vmin;
             height: 82vmin;
@@ -60,14 +60,13 @@
             color: #A9C7D9;
             position: absolute;
             top: 16px;
-            font-size: 13px;
-            opacity: 0.8;
+            font-size: 14px;
+            opacity: 0.9;
             z-index: 15;
             text-align: center;
             padding: 0 12px;
         }
 
-        /* Nieve Navidad */
         #nieve {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             pointer-events: none; display: none; z-index: 2;
@@ -81,7 +80,6 @@
             100% { transform: translateY(100vh); opacity: 0.2; }
         }
 
-        /* Arcoíris */
         #arcoiris {
             position: absolute; top: 62%; left: 50%; transform: translateX(-50%);
             width: 40px; height: 0; border-radius: 0 0 20px 20px; display: none; z-index: 5;
@@ -95,7 +93,7 @@
     <div id="nieve"></div>
     <div id="arcoiris"></div>
 
-    <!-- Componente BoopFace (diseño blanco con ojos negros) -->
+    <!-- BoopFace: cara blanca con ojos negros -->
     <boop-face
         id="avatar"
         view="2d"
@@ -109,7 +107,6 @@
     <div id="estado-extra"></div>
     <div id="texto-ayuda">[ Toca la pantalla para hablar ]</div>
 
-    <!-- Cargamos BoopFace directamente desde su CDN oficial -->
     <script type="module" src="https://cdn.jsdelivr.net/npm/boopface@0.10.3/boopface.js"></script>
 
     <script>
@@ -129,10 +126,11 @@
         let escuchando = false;
         let reconocimiento = null;
         let timerDormir = null;
+        let enExhibicion = false;
 
         const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
 
-        // Mapeo de emociones de Titi a expresiones reales de BoopFace
+        // Emociones normales de Titi -> BoopFace
         const MAPA_EMOCIONES = {
             'normal': 'idle',
             'feliz': 'success',
@@ -152,10 +150,55 @@
             'vomito': 'sneeze'
         };
 
+        // Catálogo completo de animaciones de BoopFace en español
+        const CATALOGO_ANIMACIONES = [
+            { nombre: 'idle', frase: 'reposo' },
+            { nombre: 'bored', frase: 'aburrido' },
+            { nombre: 'input', frase: 'atento' },
+            { nombre: 'sleep', frase: 'dormir' },
+            { nombre: 'wake', frase: 'despertar' },
+            { nombre: 'observe', frase: 'observar' },
+            { nombre: 'random', frase: 'aleatorio' },
+            { nombre: 'think', frase: 'pensar' },
+            { nombre: 'ponder', frase: 'reflexionar' },
+            { nombre: 'spin', frase: 'girar' },
+            { nombre: 'wrap', frase: 'envolver' },
+            { nombre: 'wave', frase: 'saludar' },
+            { nombre: 'bloom', frase: 'florecer' },
+            { nombre: 'cross', frase: 'cruzar' },
+            { nombre: 'shape', frase: 'transformar' },
+            { nombre: 'affirm', frase: 'afirmar' },
+            { nombre: 'success', frase: 'éxito' },
+            { nombre: 'failure', frase: 'fallar' },
+            { nombre: 'refuse', frase: 'negar' },
+            { nombre: 'inspect', frase: 'inspeccionar' },
+            { nombre: 'wary', frase: 'desconfiado' },
+            { nombre: 'bow', frase: 'reverencia' },
+            { nombre: 'shake', frase: 'sacudir' },
+            { nombre: 'love', frase: 'amor' },
+            { nombre: 'surprise', frase: 'sorpresa' },
+            { nombre: 'angry', frase: 'enojado' },
+            { nombre: 'smug', frase: 'presumir' },
+            { nombre: 'wink', frase: 'guiño' },
+            { nombre: 'dizzy', frase: 'mareado' },
+            { nombre: 'bounce', frase: 'bailar' },
+            { nombre: 'smug-bounce', frase: 'baile presumido' },
+            { nombre: 'fly-left', frase: 'volar izquierda' },
+            { nombre: 'fly-right', frase: 'volar derecha' },
+            { nombre: 'fly-up', frase: 'volar arriba' },
+            { nombre: 'fly-down', frase: 'volar abajo' },
+            { nombre: 'sneeze', frase: 'estornudar' },
+            { nombre: 'puppy-eyes', frase: 'ojitos tiernos' },
+            { nombre: 'doze', frase: 'cabezada' },
+            { nombre: 'beat', frase: 'latido' }
+        ];
+
         function jugarExpresion(nombre) {
-            if (!avatar) return;
-            if (typeof avatar.play === 'function') {
-                try { avatar.play(nombre); } catch (e) { console.log(e); }
+            if (!avatar || typeof avatar.play !== 'function') return;
+            try {
+                avatar.play(nombre);
+            } catch (e) {
+                console.log("Animación no reconocida:", nombre);
             }
         }
 
@@ -163,7 +206,6 @@
             const expresion = MAPA_EMOCIONES[emocion] || 'idle';
             jugarExpresion(expresion);
 
-            // Navidad: nieve
             if (emocion === 'navidad') {
                 nieve.style.display = 'block';
                 crearNieve();
@@ -171,7 +213,6 @@
                 nieve.style.display = 'none';
             }
 
-            // Vómito: arcoíris
             if (emocion === 'vomito') {
                 arcoiris.style.display = 'block';
                 setTimeout(() => { arcoiris.style.height = '160px'; }, 80);
@@ -211,10 +252,13 @@
             avatar.classList.add('despierto');
             textoAyuda.style.display = 'none';
             jugarExpresion('wake');
-            setTimeout(() => aplicarEmocion('normal'), 500);
+            setTimeout(() => {
+                if (!enExhibicion) aplicarEmocion('normal');
+            }, 500);
         }
 
         function dormir() {
+            if (enExhibicion) return;
             despierto = false;
             detenerMicrofono();
             avatar.classList.remove('despierto');
@@ -239,21 +283,21 @@
             utterance.pitch = 1.55;
             utterance.rate = 1.05;
 
-            if (typeof avatar.startSpeaking === 'function') {
+            if (avatar && typeof avatar.startSpeaking === 'function') {
                 try { avatar.startSpeaking(); } catch(e) {}
-            } else {
-                jugarExpresion('beat');
             }
 
             utterance.onend = () => {
                 hablando = false;
-                if (typeof avatar.stopSpeaking === 'function') {
+                if (avatar && typeof avatar.stopSpeaking === 'function') {
                     try { avatar.stopSpeaking(); } catch(e) {}
                 }
 
+                if (enExhibicion) return;
+
                 if (despierto) {
                     setTimeout(() => {
-                        if (despierto && !hablando) iniciarMicrofono();
+                        if (despierto && !hablando && !enExhibicion) iniciarMicrofono();
                     }, 500);
                 }
 
@@ -265,7 +309,58 @@
             sintesis.speak(utterance);
         }
 
+        // ==========================================
+        // MODO EXHIBICIÓN DE TODAS LAS ANIMACIONES
+        // ==========================================
+        function iniciarExhibicion() {
+            if (enExhibicion) return;
+            enExhibicion = true;
+            detenerMicrofono();
+            avatar.classList.add('despierto');
+            textoAyuda.style.display = 'none';
+            estadoExtra.innerText = "🎬 MODO EXHIBICIÓN: mostrando todas las animaciones...";
+
+            let i = 0;
+            const intervalo = setInterval(() => {
+                if (i >= CATALOGO_ANIMACIONES.length) {
+                    clearInterval(intervalo);
+                    enExhibicion = false;
+                    estadoExtra.innerText = "✅ Exhibición terminada. Toca la pantalla para hablar.";
+                    aplicarEmocion('normal');
+                    return;
+                }
+                const item = CATALOGO_ANIMACIONES[i];
+                estadoExtra.innerText = `Animación ${i + 1}/${CATALOGO_ANIMACIONES.length}: ${item.nombre} (${item.frase})`;
+                jugarExpresion(item.nombre);
+                i++;
+            }, 1800);
+        }
+
+        function probarAnimacionPorFrase(textoUsuario) {
+            const t = textoUsuario.toLowerCase();
+            if (t.includes('modo exhibición') || t.includes('modo exhibicion') ||
+                t.includes('muestra tus animaciones') || t.includes('muéstrame tus animaciones') ||
+                t.includes('todas las animaciones') || t.includes('showroom')) {
+                iniciarExhibicion();
+                return true;
+            }
+
+            // Buscar si pidió "prueba X" o simplemente mencionó una frase del catálogo con "prueba"
+            if (t.includes('prueba ') || t.includes('muestra ') || t.includes('muéstrame ')) {
+                for (const item of CATALOGO_ANIMACIONES) {
+                    if (t.includes(item.frase) || t.includes(item.nombre)) {
+                        estadoExtra.innerText = `Animación de prueba: ${item.nombre} (${item.frase})`;
+                        jugarExpresion(item.nombre);
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         function iniciarMicrofono() {
+            if (enExhibicion) return;
+
             const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!Reconocimiento) {
                 hablar("Tu navegador no soporta el micrófono.");
@@ -280,58 +375,23 @@
 
             reconocimiento.onstart = () => {
                 escuchando = true;
-                if (typeof avatar.startListening === 'function') {
+                if (avatar && typeof avatar.startListening === 'function') {
                     try { avatar.startListening(); } catch(e) {}
-                } else {
-                    jugarExpresion('observe');
                 }
             };
 
             reconocimiento.onresult = async (event) => {
                 escuchando = false;
                 const texto = event.results[0][0].transcript;
-                                const tLower = texto.toLowerCase().trim();
-
-                // --- MODO PRUEBA DE ANIMACIONES ---
-                const ANIMACIONES_BOOP = [
-                    'idle','bored','input','sleep','wake','observe','think','ponder',
-                    'spin','wrap','wave','bloom','cross','shape','affirm','success',
-                    'failure','refuse','inspect','wary','bow','shake','love','surprise',
-                    'angry','smug','wink','dizzy','bounce','fly-left','fly-right',
-                    'fly-up','fly-down','sneeze','puppy-eyes','doze','beat'
-                ];
-
-                // 1) Decir: "Titi, muestra tus animaciones" -> pasa una por una
-                if (tLower.includes('muéstrame tus animaciones') || tLower.includes('muestrame tus animaciones') || tLower.includes('modo exhibición') || tLower.includes('showroom')) {
-                    hablar("Mira todas mis animaciones.");
-                    let i = 0;
-                    const ciclo = setInterval(() => {
-                        if (i >= ANIMACIONES_BOOP.length) {
-                            clearInterval(ciclo);
-                            estadoExtra.innerText = '';
-                            aplicarEmocion('normal');
-                            return;
-                        }
-                        const anim = ANIMACIONES_BOOP[i];
-                        estadoExtra.innerText = "Animación: " + anim;
-                        jugarExpresion(anim);
-                        i++;
-                    }, 1800);
-                    return;
-                }
-
-                // 2) Decir: "Titi, prueba spin" / "Titi, prueba wave" / "Titi, prueba bloom"
-                const matchPrueba = tLower.match(/prueba(?:r)?\s+([a-z\-]+)/);
-                if (matchPrueba) {
-                    const anim = matchPrueba[1];
-                    estadoExtra.innerText = "Animación: " + anim;
-                    jugarExpresion(anim);
-                    return;
-                }
-                // --- FIN MODO PRUEBA ---
                 estadoExtra.innerText = "Tú: " + texto;
-                aplicarEmocion('pensando');
                 clearTimeout(timerDormir);
+
+                // 1. ¿Es un comando de prueba de animaciones? Se resuelve localmente, sin gastar nube
+                if (probarAnimacionPorFrase(texto)) {
+                    return;
+                }
+
+                aplicarEmocion('pensando');
 
                 try {
                     const respuesta = await fetch(URL_CEREBRO, {
@@ -352,7 +412,7 @@
                 escuchando = false;
                 if (event.error === 'no-speech' || event.error === 'aborted') {
                     timerDormir = setTimeout(() => {
-                        if (despierto && !hablando) dormir();
+                        if (despierto && !hablando && !enExhibicion) dormir();
                     }, 20000);
                     return;
                 }
@@ -372,13 +432,12 @@
         }
 
         boton.addEventListener('click', () => {
-            if (hablando) return;
+            if (hablando || enExhibicion) return;
             clearTimeout(timerDormir);
             if (!despierto) despertar();
             iniciarMicrofono();
         });
 
-        // Inicio en modo siesta
         aplicarEmocion('dormido');
     </script>
 </body>
