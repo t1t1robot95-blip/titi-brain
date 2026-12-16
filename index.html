@@ -12,73 +12,36 @@
     <style>
         html, body {
             background-color: #000000;
-            margin: 0;
-            padding: 0;
-            width: 100vw;
-            height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            overflow: hidden;
-            touch-action: none;
-            user-select: none;
+            margin: 0; padding: 0;
+            width: 100vw; height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+            overflow: hidden; touch-action: none; user-select: none;
             font-family: monospace;
         }
-
         #avatar {
             opacity: 0.25;
             transition: opacity 0.6s ease;
-            width: 82vmin;
-            height: 82vmin;
-            max-width: 680px;
-            max-height: 680px;
+            width: 82vmin; height: 82vmin;
+            max-width: 680px; max-height: 680px;
         }
-
-        #avatar.despierto {
-            opacity: 1;
-        }
+        #avatar.despierto { opacity: 1; }
 
         #boton-hablar {
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: transparent;
-            border: none;
-            z-index: 20;
-        }
-
-        #texto-ayuda {
-            color: #A9C7D9;
-            position: absolute;
-            bottom: 22px;
-            font-size: 14px;
-            opacity: 0.75;
-            z-index: 15;
-            text-align: center;
-        }
-
-        #estado-extra {
-            color: #A9C7D9;
-            position: absolute;
-            top: 16px;
-            font-size: 14px;
-            opacity: 0.9;
-            z-index: 15;
-            text-align: center;
-            padding: 0 12px;
-        }
-
-        #nieve {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            pointer-events: none; display: none; z-index: 2;
+            background: transparent; border: none; z-index: 20;
         }
-        .copo {
-            position: absolute; color: #FFFFFF; font-size: 18px;
-            animation: caer linear infinite;
+        #texto-ayuda {
+            color: #A9C7D9; position: absolute; bottom: 22px;
+            font-size: 14px; opacity: 0.75; z-index: 15; text-align: center;
         }
-        @keyframes caer {
-            0% { transform: translateY(-20px); opacity: 0.9; }
-            100% { transform: translateY(100vh); opacity: 0.2; }
+        #estado-extra {
+            color: #A9C7D9; position: absolute; top: 16px;
+            font-size: 14px; opacity: 0.9; z-index: 15; text-align: center; padding: 0 12px;
         }
+
+        #nieve { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; display: none; z-index: 2; }
+        .copo { position: absolute; color: #FFFFFF; font-size: 18px; animation: caer linear infinite; }
+        @keyframes caer { 0% { transform: translateY(-20px); opacity: 0.9; } 100% { transform: translateY(100vh); opacity: 0.2; } }
 
         #arcoiris {
             position: absolute; top: 62%; left: 50%; transform: translateX(-50%);
@@ -93,7 +56,6 @@
     <div id="nieve"></div>
     <div id="arcoiris"></div>
 
-    <!-- BoopFace: cara blanca con ojos negros -->
     <boop-face
         id="avatar"
         view="2d"
@@ -130,27 +92,36 @@
 
         const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
 
-        // Emociones normales de Titi -> BoopFace
+        // Mapeo ampliado de emociones -> animaciones reales de BoopFace
         const MAPA_EMOCIONES = {
             'normal': 'idle',
             'feliz': 'success',
+            'divertido': 'smug-bounce',
             'sorpresa': 'surprise',
             'amor': 'love',
+            'tierno': 'puppy-eyes',
             'enojado': 'angry',
             'alerta': 'angry',
             'triste': 'failure',
             'confundido': 'wary',
             'pensando': 'think',
             'guino': 'wink',
-            'dormido': 'sleep',
+            'presumido': 'smug',
+            'saludo': 'wave',
+            'reverencia': 'bow',
+            'afirmar': 'affirm',
+            'negar': 'refuse',
+            'inspeccionar': 'inspect',
+            'sacudida': 'shake',
+            'baile': 'bounce',
             'fiesta': 'bounce',
+            'dormido': 'sleep',
             'navidad': 'success',
             'glitch': 'dizzy',
             'bebe': 'puppy-eyes',
             'vomito': 'sneeze'
         };
 
-        // Catálogo completo de animaciones de BoopFace en español
         const CATALOGO_ANIMACIONES = [
             { nombre: 'idle', frase: 'reposo' },
             { nombre: 'bored', frase: 'aburrido' },
@@ -203,17 +174,18 @@
         }
 
         function aplicarEmocion(emocion) {
-            const expresion = MAPA_EMOCIONES[emocion] || 'idle';
+            const clave = (emocion || 'normal').toLowerCase();
+            const expresion = MAPA_EMOCIONES[clave] || 'idle';
             jugarExpresion(expresion);
 
-            if (emocion === 'navidad') {
+            if (clave === 'navidad') {
                 nieve.style.display = 'block';
                 crearNieve();
             } else {
                 nieve.style.display = 'none';
             }
 
-            if (emocion === 'vomito') {
+            if (clave === 'vomito') {
                 arcoiris.style.display = 'block';
                 setTimeout(() => { arcoiris.style.height = '160px'; }, 80);
                 setTimeout(() => {
@@ -254,7 +226,7 @@
             jugarExpresion('wake');
             setTimeout(() => {
                 if (!enExhibicion) aplicarEmocion('normal');
-            }, 500);
+            }, 600);
         }
 
         function dormir() {
@@ -266,7 +238,8 @@
             aplicarEmocion('dormido');
         }
 
-        function hablar(texto) {
+        // Hablar SIN pisar la emoción elegida
+        function hablar(texto, emocionMantenida = null) {
             hablando = true;
             clearTimeout(timerDormir);
             detenerMicrofono();
@@ -283,15 +256,13 @@
             utterance.pitch = 1.55;
             utterance.rate = 1.05;
 
-            if (avatar && typeof avatar.startSpeaking === 'function') {
-                try { avatar.startSpeaking(); } catch(e) {}
+            // Si nos pasan una emoción, la dejamos activa mientras habla
+            if (emocionMantenida) {
+                aplicarEmocion(emocionMantenida);
             }
 
             utterance.onend = () => {
                 hablando = false;
-                if (avatar && typeof avatar.stopSpeaking === 'function') {
-                    try { avatar.stopSpeaking(); } catch(e) {}
-                }
 
                 if (enExhibicion) return;
 
@@ -309,9 +280,6 @@
             sintesis.speak(utterance);
         }
 
-        // ==========================================
-        // MODO EXHIBICIÓN DE TODAS LAS ANIMACIONES
-        // ==========================================
         function iniciarExhibicion() {
             if (enExhibicion) return;
             enExhibicion = true;
@@ -344,8 +312,6 @@
                 iniciarExhibicion();
                 return true;
             }
-
-            // Buscar si pidió "prueba X" o simplemente mencionó una frase del catálogo con "prueba"
             if (t.includes('prueba ') || t.includes('muestra ') || t.includes('muéstrame ')) {
                 for (const item of CATALOGO_ANIMACIONES) {
                     if (t.includes(item.frase) || t.includes(item.nombre)) {
@@ -375,9 +341,7 @@
 
             reconocimiento.onstart = () => {
                 escuchando = true;
-                if (avatar && typeof avatar.startListening === 'function') {
-                    try { avatar.startListening(); } catch(e) {}
-                }
+                jugarExpresion('observe');
             };
 
             reconocimiento.onresult = async (event) => {
@@ -386,7 +350,6 @@
                 estadoExtra.innerText = "Tú: " + texto;
                 clearTimeout(timerDormir);
 
-                // 1. ¿Es un comando de prueba de animaciones? Se resuelve localmente, sin gastar nube
                 if (probarAnimacionPorFrase(texto)) {
                     return;
                 }
@@ -400,11 +363,12 @@
                         body: JSON.stringify({ texto: texto })
                     });
                     const datos = await respuesta.json();
-                    aplicarEmocion(datos.emocion || 'normal');
-                    hablar(datos.respuesta);
+                    const emocionRecibida = datos.emocion || 'normal';
+                    aplicarEmocion(emocionRecibida);
+                    hablar(datos.respuesta, emocionRecibida);
                 } catch (error) {
                     aplicarEmocion('triste');
-                    hablar("No puedo conectar con mi cerebro en la nube.");
+                    hablar("No puedo conectar con mi cerebro en la nube.", 'triste');
                 }
             };
 
@@ -417,11 +381,11 @@
                     return;
                 }
                 if (event.error === 'not-allowed') {
-                    hablar("Necesito permiso para el micrófono. Toca la pantalla y permite el micrófono.");
+                    hablar("Necesito permiso para el micrófono. Toca la pantalla y permite el micrófono.", 'triste');
                     return;
                 }
                 aplicarEmocion('confundido');
-                hablar("No te escuché bien. Toca la pantalla de nuevo.");
+                hablar("No te escuché bien. Toca la pantalla de nuevo.", 'confundido');
             };
 
             try {
