@@ -26,38 +26,36 @@
             max-width: 680px; max-height: 680px;
         }
 
-        #avatar.despierto {
-            opacity: 1;
-        }
+        #avatar.despierto { opacity: 1; }
 
-        /* Panel sutil de Modo Siesta: hora, fecha y clima */
+        /* Panel de Modo Siesta minimalista */
         #panel-siesta {
             position: absolute;
-            top: 26px;
+            top: 30px;
             left: 0;
             width: 100%;
             display: flex;
-            justify-content: center;
+            flex-direction: column;
             align-items: center;
-            gap: 10px;
-            color: #6E93AD;
-            font-size: 15px;
-            letter-spacing: 1px;
-            opacity: 0.85;
-            transition: opacity 0.6s ease;
+            gap: 4px;
+            color: #7C9BB3;
             z-index: 10;
             pointer-events: none;
-            padding: 0 14px;
-            text-align: center;
+            transition: opacity 0.6s ease;
         }
 
-        /* Se oculta cuando Titi está despierto */
-        #avatar.despierto ~ #panel-siesta {
-            opacity: 0;
+        #avatar.despierto ~ #panel-siesta { opacity: 0; }
+
+        #reloj-siesta {
+            font-size: 28px;
+            font-weight: 300;
+            letter-spacing: 3px;
         }
 
-        #panel-siesta .sep {
-            opacity: 0.45;
+        #clima-siesta {
+            font-size: 13px;
+            opacity: 0.85;
+            letter-spacing: 0.5px;
         }
 
         #boton-hablar {
@@ -81,7 +79,7 @@
         #estado-extra {
             color: #A9C7D9;
             position: absolute;
-            top: 58px;
+            top: 100px;
             font-size: 14px;
             opacity: 0.9;
             z-index: 15;
@@ -125,13 +123,9 @@
         wake-on="interaction">
     </boop-face>
 
-    <!-- Panel de Modo Siesta (visible solo cuando duerme) -->
     <div id="panel-siesta">
-        <span id="reloj-siesta">--:--</span>
-        <span class="sep">·</span>
-        <span id="fecha-siesta">Cargando fecha...</span>
-        <span class="sep">·</span>
-        <span id="clima-siesta">Cargando clima...</span>
+        <div id="reloj-siesta">--:--</div>
+        <div id="clima-siesta">Cargando clima...</div>
     </div>
 
     <div id="estado-extra"></div>
@@ -152,7 +146,6 @@
         const arcoiris = document.getElementById('arcoiris');
 
         const relojSiesta = document.getElementById('reloj-siesta');
-        const fechaSiesta = document.getElementById('fecha-siesta');
         const climaSiesta = document.getElementById('clima-siesta');
 
         let hablando = false;
@@ -240,49 +233,24 @@
         ];
 
         // ==========================================
-        // RELOJ, FECHA Y CLIMA EN MODO SIESTA
+        // RELOJ Y CLIMA EN MODO SIESTA
         // ==========================================
         function actualizarRelojSiesta() {
             const ahora = new Date();
             const hh = String(ahora.getHours()).padStart(2, '0');
             const mm = String(ahora.getMinutes()).padStart(2, '0');
             relojSiesta.innerText = `${hh}:${mm}`;
-
-            try {
-                const fechaTexto = ahora.toLocaleDateString('es-BO', {
-                    weekday: 'short',
-                    day: 'numeric',
-                    month: 'short'
-                });
-                fechaSiesta.innerText = fechaTexto.charAt(0).toUpperCase() + fechaTexto.slice(1).replace('.', '');
-            } catch (e) {
-                fechaSiesta.innerText = `${ahora.getDate()}/${ahora.getMonth() + 1}`;
-            }
         }
 
         function descripcionClima(codigo) {
             const mapa = {
-                0: 'Despejado',
-                1: 'May. despejado',
-                2: 'Parcial',
-                3: 'Nublado',
-                45: 'Niebla',
-                48: 'Niebla helada',
-                51: 'Llovizna',
-                53: 'Llovizna',
-                55: 'Llovizna',
-                61: 'Lluvia ligera',
-                63: 'Lluvia',
-                65: 'Lluvia fuerte',
-                71: 'Nieve ligera',
-                73: 'Nieve',
-                75: 'Nieve fuerte',
-                80: 'Chubascos',
-                81: 'Chubascos',
-                82: 'Chubascos fuertes',
-                95: 'Tormenta',
-                96: 'Tormenta c/ granizo',
-                99: 'Tormenta fuerte'
+                0: 'Despejado', 1: 'May. despejado', 2: 'Parcial', 3: 'Nublado',
+                45: 'Niebla', 48: 'Niebla helada',
+                51: 'Llovizna', 53: 'Llovizna', 55: 'Llovizna',
+                61: 'Lluvia ligera', 63: 'Lluvia', 65: 'Lluvia fuerte',
+                71: 'Nieve ligera', 73: 'Nieve', 75: 'Nieve fuerte',
+                80: 'Chubascos', 81: 'Chubascos', 82: 'Chubascos fuertes',
+                95: 'Tormenta', 96: 'Tormenta c/ granizo', 99: 'Tormenta fuerte'
             };
             return mapa[codigo] || 'Variable';
         }
@@ -296,7 +264,7 @@
                 if (cw && typeof cw.temperature === 'number') {
                     const temp = Math.round(cw.temperature);
                     const desc = descripcionClima(cw.weathercode);
-                    climaSiesta.innerText = `${temp}°C ${desc}`;
+                    climaSiesta.innerText = `${temp}°C · ${desc}`;
                 }
             } catch (e) {
                 climaSiesta.innerText = '';
@@ -306,18 +274,14 @@
         actualizarRelojSiesta();
         setInterval(actualizarRelojSiesta, 15000);
         cargarClimaSiesta();
-        setInterval(cargarClimaSiesta, 15 * 60 * 1000); // cada 15 min
+        setInterval(cargarClimaSiesta, 15 * 60 * 1000);
 
         // ==========================================
         // ANIMACIONES Y LÓGICA
         // ==========================================
         function jugarExpresion(nombre) {
             if (!avatar || typeof avatar.play !== 'function') return;
-            try {
-                avatar.play(nombre);
-            } catch (e) {
-                console.log("Animación no reconocida:", nombre);
-            }
+            try { avatar.play(nombre); } catch (e) { console.log("Animación no reconocida:", nombre); }
         }
 
         function aplicarEmocion(emocion) {
@@ -370,18 +334,20 @@
             clearTimeout(timerDormir);
         }
 
+        // Ahora se programa SIEMPRE, sin importar si está escuchando
         function programarDormirPorInactividad() {
             cancelarTemporizadoresDormir();
-            if (!despierto || hablando || escuchando || enExhibicion) return;
+            if (!despierto || hablando || enExhibicion) return;
 
             timerCabezada = setTimeout(() => {
-                if (despierto && !hablando && !escuchando && !enExhibicion) {
+                if (despierto && !hablando && !enExhibicion) {
                     jugarExpresion('doze');
                 }
             }, TIEMPO_CABEZADA_MS);
 
             timerDormir = setTimeout(() => {
-                if (despierto && !hablando && !escuchando && !enExhibicion) {
+                if (despierto && !hablando && !enExhibicion) {
+                    detenerMicrofono(); // Fuerza el cierre del micro
                     dormir();
                 }
             }, TIEMPO_DORMIR_MS);
@@ -432,24 +398,27 @@
             utterance.pitch = 1.55;
             utterance.rate = 1.05;
 
-            if (emocionMantenida) {
-                aplicarEmocion(emocionMantenida);
-            }
+            if (emocionMantenida) aplicarEmocion(emocionMantenida);
 
             utterance.onend = () => {
                 hablando = false;
                 if (enExhibicion) return;
 
+                // Auto-escucha, pero SIN bloquear el temporizador de dormir
                 if (despierto) {
                     setTimeout(() => {
                         if (despierto && !hablando && !enExhibicion) iniciarMicrofono();
                     }, 500);
                 }
+
+                // Programamos el sueño de todas formas
                 programarDormirPorInactividad();
             };
 
             sintesis.speak(utterance);
         }
+
+        // ... (el resto de funciones de exhibición, micrófono y botón se mantienen igual) ...
 
         function iniciarExhibicion() {
             if (enExhibicion) return;
@@ -507,7 +476,6 @@
             }
 
             detenerMicrofono();
-            cancelarTemporizadoresDormir();
 
             reconocimiento = new Reconocimiento();
             reconocimiento.lang = 'es-ES';
