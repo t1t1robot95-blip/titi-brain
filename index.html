@@ -10,52 +10,115 @@
     <link rel="apple-touch-icon" href="/icono.png">
     <title>Titi</title>
     <style>
-        :root { --color-titi: #00FFFF; }
+        :root {
+            --color-titi: #00E5FF;
+            --color-cachete: #FF6B9D;
+        }
+
         html, body {
             background-color: #000000;
-            margin: 0; padding: 0;
-            width: 100vw; height: 100vh;
-            display: flex; flex-direction: column;
-            justify-content: center; align-items: center;
-            overflow: hidden; touch-action: none; user-select: none;
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
             font-family: monospace;
         }
+
         #titi-contenedor {
-            opacity: 0.15;
-            transition: opacity 0.8s ease, transform 0.3s ease;
-            display: flex; flex-direction: column; align-items: center;
+            opacity: 0.22; /* Modo siesta: se ve tenue, sin apagarse */
+            transition: opacity 0.7s ease, transform 0.35s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
             position: relative;
+            width: 92vw;
+            max-width: 680px;
         }
+
         #titi-contenedor.despierto {
             opacity: 1;
-            animation: respirar 3s infinite ease-in-out;
+            animation: respirar 3.2s infinite ease-in-out;
         }
+
         @keyframes respirar {
             0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.02); }
+            50% { transform: scale(1.018); }
         }
+
         #titi-contenedor.fiesta {
             animation: bailar 0.35s infinite alternate ease-in-out;
         }
-        @keyframes bailar {
-            0% { transform: rotate(-7deg) scale(1.06); }
-            100% { transform: rotate(7deg) scale(1.06); }
-        }
-        .cara {
-            filter: drop-shadow(0 0 15px var(--color-titi));
-            transition: filter 0.3s ease;
-        }
-        #ojos ellipse, #ojos circle, #ojos polygon, #ojos rect { fill: var(--color-titi); }
-        #ojos line, #ojos path { stroke: var(--color-titi); fill: none; }
-        .brillo { fill: #FFFFFF !important; }
-        #boca { fill: var(--color-titi); transition: all 0.15s; }
 
+        @keyframes bailar {
+            0% { transform: rotate(-5deg) scale(1.04); }
+            100% { transform: rotate(5deg) scale(1.04); }
+        }
+
+        /* Sin luces neón: colores limpios y planos */
+        .cara {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        /* Colores dinámicos por CSS */
+        #ojos ellipse,
+        #ojos circle,
+        #ojos polygon,
+        #ojos rect {
+            fill: var(--color-titi);
+            transition: fill 0.3s ease;
+        }
+
+        #ojos line,
+        #ojos path {
+            stroke: var(--color-titi);
+            fill: none;
+            transition: stroke 0.3s ease;
+        }
+
+        .brillo {
+            fill: #FFFFFF !important;
+        }
+
+        #boca {
+            fill: var(--color-titi);
+            transition: fill 0.3s ease, all 0.15s ease;
+        }
+
+        #cejas line,
+        #cejas path {
+            stroke: var(--color-titi);
+            stroke-width: 4;
+            stroke-linecap: round;
+            transition: stroke 0.3s ease;
+        }
+
+        .cachete {
+            fill: var(--color-cachete);
+            opacity: 0.35;
+        }
+
+        /* Nieve Navidad */
         #nieve {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            pointer-events: none; display: none; z-index: 2;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            display: none;
+            z-index: 2;
         }
         .copo {
-            position: absolute; color: #FFFFFF; font-size: 18px;
+            position: absolute;
+            color: #FFFFFF;
+            font-size: 18px;
             animation: caer linear infinite;
         }
         @keyframes caer {
@@ -63,18 +126,28 @@
             100% { transform: translateY(100vh); opacity: 0.2; }
         }
 
+        /* Vómito arcoíris */
         #arcoiris {
-            position: absolute; top: 74%; left: 50%; transform: translateX(-50%);
-            width: 34px; height: 0; border-radius: 0 0 16px 16px;
-            display: none; z-index: 5;
+            position: absolute;
+            top: 70%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 36px;
+            height: 0;
+            border-radius: 0 0 18px 18px;
+            display: none;
+            z-index: 5;
             background: linear-gradient(to bottom, #ff0000, #ff9900, #ffff00, #00ff00, #0099ff, #6600ff, #ff00cc);
             transition: height 0.5s ease;
-            box-shadow: 0 0 15px rgba(255,255,255,0.6);
         }
 
+        /* Glitch lore */
         #glitch {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            pointer-events: none; display: none; z-index: 8;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            display: none;
+            z-index: 8;
             background: repeating-linear-gradient(
                 0deg,
                 rgba(255,255,255,0.15) 0px,
@@ -90,53 +163,106 @@
             100% { transform: translate(1px, -1px); }
         }
 
+        /* Modo Bebé */
         #bebe-panel {
-            display: none; color: #66FF99; font-size: 42px;
-            margin-top: 15px; z-index: 6; letter-spacing: 8px;
+            display: none;
+            color: #66FF99;
+            font-size: 40px;
+            margin-top: 10px;
+            z-index: 6;
+            letter-spacing: 8px;
         }
 
+        /* Píxel aburrimiento */
         #pixel-aburrido {
-            position: absolute; width: 14px; height: 14px;
-            background: #00FFFF; display: none; z-index: 6;
-            box-shadow: 0 0 10px #00FFFF;
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            background: #00E5FF;
+            display: none;
+            z-index: 6;
+            border-radius: 3px;
         }
 
         #boton-hablar {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: transparent; border: none; z-index: 20;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: transparent;
+            border: none;
+            z-index: 20;
         }
 
         #texto-ayuda {
-            color: #00FFFF; position: absolute; bottom: 24px;
-            font-size: 14px; opacity: 0.6; z-index: 15;
+            color: #A9C7D9;
+            position: absolute;
+            bottom: 22px;
+            font-size: 14px;
+            opacity: 0.7;
+            z-index: 15;
+            text-align: center;
         }
 
         #estado-extra {
-            color: #00FFFF; position: absolute; top: 18px;
-            font-size: 13px; opacity: 0.75; z-index: 15;
-            text-align: center; padding: 0 10px;
+            color: #A9C7D9;
+            position: absolute;
+            top: 16px;
+            font-size: 13px;
+            opacity: 0.8;
+            z-index: 15;
+            text-align: center;
+            padding: 0 12px;
         }
     </style>
 </head>
 <body>
-    <button id="boton-hablar"></button>
+    <button id="boton-hablar" aria-label="Hablar con Titi"></button>
     <div id="glitch"></div>
     <div id="nieve"></div>
     <div id="pixel-aburrido"></div>
     <div id="arcoiris"></div>
 
     <div id="titi-contenedor">
-        <svg id="cara-svg" class="cara" width="340" height="300" viewBox="0 0 100 100" shape-rendering="crispEdges">
+        <svg id="cara-svg" class="cara" viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg">
+            <!-- Orejitas laterales estilo robot tierno -->
+            <rect x="2" y="46" width="13" height="46" rx="6.5" fill="#AFC2D4"/>
+            <rect x="185" y="46" width="13" height="46" rx="6.5" fill="#AFC2D4"/>
+
+            <!-- Antena superior sutil -->
+            <rect x="88" y="3" width="24" height="7" rx="3.5" fill="#C3D3E2"/>
+            <circle cx="100" cy="6.5" r="2.2" fill="var(--color-titi)"/>
+
+            <!-- Carcasa suave estilo Troko/EMO -->
+            <rect x="10" y="10" width="180" height="120" rx="36" fill="#EAF2FA" stroke="#B7C9DB" stroke-width="4"/>
+
+            <!-- Pantalla interior oscura -->
+            <rect x="22" y="22" width="156" height="96" rx="24" fill="#07131F"/>
+
+            <!-- Brillo sutil superior de pantalla (sin neón) -->
+            <path d="M 42 27 Q 100 21 158 27" stroke="#19364F" stroke-width="2" fill="none" opacity="0.7"/>
+
+            <!-- Gorro de Navidad -->
             <g id="gorro-navidad" style="display:none;">
-                <polygon points="25,28 50,4 75,28" fill="#FF0000"/>
-                <rect x="22" y="26" width="56" height="7" rx="3" fill="#FFFFFF"/>
-                <circle cx="50" cy="4" r="5" fill="#FFFFFF"/>
+                <polygon points="62,26 100,0 138,26" fill="#E63946"/>
+                <rect x="58" y="23" width="84" height="9" rx="4.5" fill="#FFFFFF"/>
+                <circle cx="100" cy="2" r="6" fill="#FFFFFF"/>
             </g>
+
+            <!-- Cachetes tiernos -->
+            <ellipse class="cachete" cx="44" cy="78" rx="8" ry="4.5"/>
+            <ellipse class="cachete" cx="156" cy="78" rx="8" ry="4.5"/>
+
+            <!-- Cejas expresivas -->
+            <g id="cejas"></g>
+
+            <!-- Ojos -->
             <g id="ojos"></g>
+
+            <!-- Zona de boca -->
             <g id="zona-boca">
-                <rect id="boca" x="38" y="75" width="24" height="4" rx="2"/>
+                <rect id="boca" x="82" y="95" width="36" height="7" rx="3.5"/>
             </g>
         </svg>
+
         <div id="bebe-panel">🐶 🐱 🐮 🐸</div>
     </div>
 
@@ -150,6 +276,7 @@
 
         const contenedor = document.getElementById('titi-contenedor');
         const ojosG = document.getElementById('ojos');
+        const cejasG = document.getElementById('cejas');
         const boca = document.getElementById('boca');
         const boton = document.getElementById('boton-hablar');
         const textoAyuda = document.getElementById('texto-ayuda');
@@ -174,73 +301,115 @@
 
         const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
 
+        // ==========================================
+        // OJOS Y CEJAS (Diseño B orgánico)
+        // ==========================================
         function ojosAbiertos(px = 0, py = 0) {
+            cejasG.innerHTML = '';
             ojosG.innerHTML = `
-                <ellipse cx="30" cy="45" rx="12" ry="16" />
-                <ellipse cx="${34 + px}" cy="${40 + py}" rx="4" ry="6" class="brillo" />
-                <ellipse cx="70" cy="45" rx="12" ry="16" />
-                <ellipse cx="${74 + px}" cy="${40 + py}" rx="4" ry="6" class="brillo" />
-            `;
-        }
-        function ojosCerrados() {
-            ojosG.innerHTML = `
-                <line x1="19" y1="45" x2="41" y2="45" stroke-width="4" stroke-linecap="round"/>
-                <line x1="59" y1="45" x2="81" y2="45" stroke-width="4" stroke-linecap="round"/>
-            `;
-        }
-        function ojosFelices() {
-            ojosG.innerHTML = `
-                <path d="M 19 48 Q 30 34 41 48" stroke-width="4" stroke-linecap="round"/>
-                <path d="M 59 48 Q 70 34 81 48" stroke-width="4" stroke-linecap="round"/>
-            `;
-        }
-        function ojosSorpresa() {
-            ojosG.innerHTML = `
-                <circle cx="30" cy="43" r="16"/>
-                <circle cx="32" cy="39" r="5" class="brillo"/>
-                <circle cx="70" cy="43" r="16"/>
-                <circle cx="72" cy="39" r="5" class="brillo"/>
-            `;
-        }
-        function ojosAmor() {
-            ojosG.innerHTML = `
-                <text x="16" y="55" font-size="28" fill="#FF4DA6">♥</text>
-                <text x="56" y="55" font-size="28" fill="#FF4DA6">♥</text>
-            `;
-        }
-        function ojosEnojados() {
-            ojosG.innerHTML = `
-                <polygon points="18,36 42,46 42,56 18,52"/>
-                <polygon points="82,36 58,46 58,56 82,52"/>
-            `;
-        }
-        function ojosTristes() {
-            ojosG.innerHTML = `
-                <ellipse cx="30" cy="46" rx="11" ry="13"/>
-                <ellipse cx="70" cy="46" rx="11" ry="13"/>
-                <line x1="18" y1="34" x2="38" y2="39" stroke-width="3"/>
-                <line x1="82" y1="34" x2="62" y2="39" stroke-width="3"/>
-            `;
-        }
-        function ojosGuino() {
-            ojosG.innerHTML = `
-                <ellipse cx="30" cy="45" rx="12" ry="16"/>
-                <ellipse cx="34" cy="40" rx="4" ry="6" class="brillo"/>
-                <line x1="59" y1="45" x2="81" y2="45" stroke-width="4" stroke-linecap="round"/>
-            `;
-        }
-        function ojosPensando() {
-            ojosG.innerHTML = `
-                <ellipse cx="30" cy="43" rx="11" ry="14"/>
-                <ellipse cx="33" cy="36" rx="4" ry="5" class="brillo"/>
-                <ellipse cx="70" cy="46" rx="9" ry="11"/>
-                <ellipse cx="72" cy="40" rx="3" ry="4" class="brillo"/>
+                <ellipse cx="${68 + px}" cy="${58 + py}" rx="18" ry="23" />
+                <ellipse cx="${74 + px}" cy="${49 + py}" rx="5.5" ry="7.5" class="brillo" />
+                <circle cx="${61 + px}" cy="${66 + py}" r="2.5" class="brillo" opacity="0.55" />
+
+                <ellipse cx="${132 + px}" cy="${58 + py}" rx="18" ry="23" />
+                <ellipse cx="${138 + px}" cy="${49 + py}" rx="5.5" ry="7.5" class="brillo" />
+                <circle cx="${125 + px}" cy="${66 + py}" r="2.5" class="brillo" opacity="0.55" />
             `;
         }
 
+        function ojosCerrados() {
+            cejasG.innerHTML = '';
+            ojosG.innerHTML = `
+                <path d="M 51 58 Q 68 66 85 58" stroke-width="4.5" stroke-linecap="round"/>
+                <path d="M 115 58 Q 132 66 149 58" stroke-width="4.5" stroke-linecap="round"/>
+            `;
+        }
+
+        function ojosFelices() {
+            cejasG.innerHTML = `
+                <path d="M 51 40 Q 68 34 85 40" stroke-width="3.5" />
+                <path d="M 115 40 Q 132 34 149 40" stroke-width="3.5" />
+            `;
+            ojosG.innerHTML = `
+                <path d="M 51 62 Q 68 42 85 62" stroke-width="5" stroke-linecap="round"/>
+                <path d="M 115 62 Q 132 42 149 62" stroke-width="5" stroke-linecap="round"/>
+            `;
+        }
+
+        function ojosSorpresa() {
+            cejasG.innerHTML = `
+                <path d="M 51 34 Q 68 28 85 34" stroke-width="3.5" />
+                <path d="M 115 34 Q 132 28 149 34" stroke-width="3.5" />
+            `;
+            ojosG.innerHTML = `
+                <circle cx="68" cy="56" r="22"/>
+                <circle cx="74" cy="49" r="6.5" class="brillo"/>
+                <circle cx="130" cy="56" r="22"/>
+                <circle cx="136" cy="49" r="6.5" class="brillo"/>
+            `;
+        }
+
+        function ojosAmor() {
+            cejasG.innerHTML = '';
+            ojosG.innerHTML = `
+                <path fill="#FF4D94" d="M 68 74 C 46 59 50 42 64 44 C 68 45 70 49 70 51 C 70 49 72 45 76 44 C 90 42 94 59 72 74 Z"/>
+                <path fill="#FF4D94" d="M 132 74 C 110 59 114 42 128 44 C 132 45 134 49 134 51 C 134 49 136 45 140 44 C 154 42 158 59 136 74 Z"/>
+            `;
+        }
+
+        function ojosEnojados() {
+            cejasG.innerHTML = `
+                <line x1="49" y1="38" x2="87" y2="50" stroke-width="4.5"/>
+                <line x1="151" y1="38" x2="113" y2="50" stroke-width="4.5"/>
+            `;
+            ojosG.innerHTML = `
+                <path d="M 51 48 L 85 56 L 85 75 Q 68 78 53 66 Z"/>
+                <path d="M 149 48 L 115 56 L 115 75 Q 132 78 147 66 Z"/>
+            `;
+        }
+
+        function ojosTristes() {
+            cejasG.innerHTML = `
+                <line x1="51" y1="39" x2="85" y2="47" stroke-width="3.5"/>
+                <line x1="149" y1="39" x2="115" y2="47" stroke-width="3.5"/>
+            `;
+            ojosG.innerHTML = `
+                <ellipse cx="68" cy="60" rx="16" ry="19"/>
+                <ellipse cx="74" cy="52" rx="4.5" ry="6.5" class="brillo"/>
+                <ellipse cx="132" cy="60" rx="16" ry="19"/>
+                <ellipse cx="138" cy="52" rx="4.5" ry="6.5" class="brillo"/>
+            `;
+        }
+
+        function ojosGuino() {
+            cejasG.innerHTML = '';
+            ojosG.innerHTML = `
+                <ellipse cx="68" cy="58" rx="18" ry="23"/>
+                <ellipse cx="74" cy="49" rx="5.5" ry="7.5" class="brillo"/>
+                <path d="M 115 60 Q 132 46 149 60" stroke-width="5" stroke-linecap="round"/>
+            `;
+        }
+
+        function ojosPensando() {
+            cejasG.innerHTML = `
+                <path d="M 52 38 Q 68 32 84 38" stroke-width="3.5"/>
+                <line x1="118" y1="38" x2="148" y2="44" stroke-width="3.5"/>
+            `;
+            ojosG.innerHTML = `
+                <ellipse cx="72" cy="55" rx="16" ry="20"/>
+                <ellipse cx="78" cy="45" rx="5" ry="6.5" class="brillo"/>
+                <ellipse cx="132" cy="60" rx="14" ry="17"/>
+                <ellipse cx="137" cy="51" rx="4.5" ry="5.5" class="brillo"/>
+            `;
+        }
+
+        // ==========================================
+        // EMOCIONES Y MODOS
+        // ==========================================
         function aplicarEmocion(emocion) {
             if (timerEmocion) clearTimeout(timerEmocion);
-            document.documentElement.style.setProperty('--color-titi', '#00FFFF');
+
+            document.documentElement.style.setProperty('--color-titi', '#00E5FF');
             contenedor.classList.remove('fiesta');
             gorroNavidad.style.display = 'none';
             nieve.style.display = 'none';
@@ -252,69 +421,97 @@
             switch (emocion) {
                 case 'feliz':
                     ojosFelices();
-                    boca.setAttribute('width', '26');
-                    boca.setAttribute('height', '8');
-                    boca.setAttribute('y', '73');
+                    boca.setAttribute('x', '79');
+                    boca.setAttribute('y', '93');
+                    boca.setAttribute('width', '42');
+                    boca.setAttribute('height', '10');
+                    boca.setAttribute('rx', '5');
                     break;
+
                 case 'sorpresa':
                     ojosSorpresa();
-                    boca.setAttribute('width', '12');
-                    boca.setAttribute('height', '12');
-                    boca.setAttribute('rx', '6');
-                    boca.setAttribute('y', '72');
+                    boca.setAttribute('x', '91');
+                    boca.setAttribute('y', '92');
+                    boca.setAttribute('width', '18');
+                    boca.setAttribute('height', '18');
+                    boca.setAttribute('rx', '9');
                     break;
+
                 case 'amor':
                     ojosAmor();
-                    boca.setAttribute('width', '22');
-                    boca.setAttribute('height', '6');
-                    boca.setAttribute('y', '74');
+                    boca.setAttribute('x', '84');
+                    boca.setAttribute('y', '94');
+                    boca.setAttribute('width', '32');
+                    boca.setAttribute('height', '9');
+                    boca.setAttribute('rx', '4.5');
                     break;
+
                 case 'enojado':
                 case 'alerta':
-                    document.documentElement.style.setProperty('--color-titi', '#FF3333');
+                    document.documentElement.style.setProperty('--color-titi', '#FF4D4D');
                     ojosEnojados();
-                    boca.setAttribute('width', '24');
-                    boca.setAttribute('height', '4');
-                    boca.setAttribute('y', '75');
+                    boca.setAttribute('x', '83');
+                    boca.setAttribute('y', '98');
+                    boca.setAttribute('width', '34');
+                    boca.setAttribute('height', '6');
+                    boca.setAttribute('rx', '3');
                     break;
+
                 case 'triste':
-                    document.documentElement.style.setProperty('--color-titi', '#3399FF');
+                    document.documentElement.style.setProperty('--color-titi', '#4DA6FF');
                     ojosTristes();
-                    boca.setAttribute('width', '18');
-                    boca.setAttribute('height', '4');
-                    boca.setAttribute('y', '75');
+                    boca.setAttribute('x', '88');
+                    boca.setAttribute('y', '99');
+                    boca.setAttribute('width', '24');
+                    boca.setAttribute('height', '5');
+                    boca.setAttribute('rx', '2.5');
                     break;
+
                 case 'confundido':
                     ojosGuino();
-                    boca.setAttribute('width', '16');
-                    boca.setAttribute('height', '4');
-                    boca.setAttribute('y', '75');
+                    boca.setAttribute('x', '88');
+                    boca.setAttribute('y', '97');
+                    boca.setAttribute('width', '24');
+                    boca.setAttribute('height', '6');
+                    boca.setAttribute('rx', '3');
                     break;
+
                 case 'guino':
                     ojosGuino();
-                    boca.setAttribute('width', '22');
-                    boca.setAttribute('height', '6');
-                    boca.setAttribute('y', '74');
+                    boca.setAttribute('x', '84');
+                    boca.setAttribute('y', '95');
+                    boca.setAttribute('width', '32');
+                    boca.setAttribute('height', '8');
+                    boca.setAttribute('rx', '4');
                     break;
+
                 case 'pensando':
                     ojosPensando();
-                    boca.setAttribute('width', '10');
-                    boca.setAttribute('height', '4');
-                    boca.setAttribute('y', '75');
+                    boca.setAttribute('x', '92');
+                    boca.setAttribute('y', '97');
+                    boca.setAttribute('width', '16');
+                    boca.setAttribute('height', '5');
+                    boca.setAttribute('rx', '2.5');
                     break;
+
                 case 'fiesta':
                     contenedor.classList.add('fiesta');
                     ojosFelices();
-                    boca.setAttribute('width', '26');
-                    boca.setAttribute('height', '8');
-                    boca.setAttribute('y', '73');
+                    boca.setAttribute('x', '79');
+                    boca.setAttribute('y', '93');
+                    boca.setAttribute('width', '42');
+                    boca.setAttribute('height', '10');
+                    boca.setAttribute('rx', '5');
                     iniciarColoresFiesta();
                     break;
+
                 case 'vomito':
                     ojosCerrados();
-                    boca.setAttribute('width', '20');
-                    boca.setAttribute('height', '10');
-                    boca.setAttribute('y', '72');
+                    boca.setAttribute('x', '88');
+                    boca.setAttribute('y', '90');
+                    boca.setAttribute('width', '24');
+                    boca.setAttribute('height', '14');
+                    boca.setAttribute('rx', '7');
                     arcoiris.style.display = 'block';
                     setTimeout(() => { arcoiris.style.height = '150px'; }, 80);
                     timerEmocion = setTimeout(() => {
@@ -325,43 +522,51 @@
                         }, 400);
                     }, 2400);
                     break;
+
                 case 'navidad':
-                    document.documentElement.style.setProperty('--color-titi', '#FF3333');
+                    document.documentElement.style.setProperty('--color-titi', '#FF4D4D');
                     gorroNavidad.style.display = 'block';
                     nieve.style.display = 'block';
                     ojosFelices();
-                    boca.setAttribute('width', '24');
+                    boca.setAttribute('x', '84');
+                    boca.setAttribute('y', '94');
+                    boca.setAttribute('width', '32');
                     boca.setAttribute('height', '8');
-                    boca.setAttribute('y', '73');
+                    boca.setAttribute('rx', '4');
                     crearNieve();
                     break;
+
                 case 'glitch':
-                    document.documentElement.style.setProperty('--color-titi', '#CC66FF');
+                    document.documentElement.style.setProperty('--color-titi', '#C77DFF');
                     ojosAbiertos();
                     glitch.style.display = 'block';
                     timerEmocion = setTimeout(() => { glitch.style.display = 'none'; }, 1200);
                     break;
+
                 case 'bebe':
                     document.documentElement.style.setProperty('--color-titi', '#66FF99');
                     bebePanel.style.display = 'block';
                     ojosFelices();
-                    boca.setAttribute('width', '12');
-                    boca.setAttribute('height', '12');
-                    boca.setAttribute('rx', '6');
-                    boca.setAttribute('y', '72');
+                    boca.setAttribute('x', '91');
+                    boca.setAttribute('y', '92');
+                    boca.setAttribute('width', '18');
+                    boca.setAttribute('height', '14');
+                    boca.setAttribute('rx', '7');
                     break;
+
                 default:
                     ojosAbiertos();
-                    boca.setAttribute('width', '24');
-                    boca.setAttribute('height', '4');
-                    boca.setAttribute('rx', '2');
-                    boca.setAttribute('y', '75');
+                    boca.setAttribute('x', '82');
+                    boca.setAttribute('y', '95');
+                    boca.setAttribute('width', '36');
+                    boca.setAttribute('height', '7');
+                    boca.setAttribute('rx', '3.5');
                     break;
             }
         }
 
         function iniciarColoresFiesta() {
-            const colores = ['#00FFFF', '#FF00AA', '#FFFF00', '#00FF66', '#FF6600', '#CC66FF'];
+            const colores = ['#00E5FF', '#FF4DA6', '#FFD166', '#66FF99', '#FF8C42', '#C77DFF'];
             let i = 0;
             const intFiesta = setInterval(() => {
                 document.documentElement.style.setProperty('--color-titi', colores[i % colores.length]);
@@ -369,7 +574,7 @@
             }, 250);
             setTimeout(() => {
                 clearInterval(intFiesta);
-                document.documentElement.style.setProperty('--color-titi', '#00FFFF');
+                document.documentElement.style.setProperty('--color-titi', '#00E5FF');
             }, 9000);
         }
 
@@ -386,6 +591,9 @@
             }
         }
 
+        // ==========================================
+        // DESPERTAR / DORMIR / ABURRIMIENTO
+        // ==========================================
         function detenerMicrofono() {
             if (reconocimiento) {
                 try { reconocimiento.stop(); } catch(e) {}
@@ -405,8 +613,8 @@
             if (intervaloMirada) clearInterval(intervaloMirada);
             intervaloMirada = setInterval(() => {
                 if (!hablando && despierto && !escuchando) {
-                    const px = (Math.random() * 5) - 2.5;
-                    const py = (Math.random() * 2) - 1;
+                    const px = (Math.random() * 6) - 3;
+                    const py = (Math.random() * 2.5) - 1.2;
                     ojosAbiertos(px, py);
                 }
             }, 2500);
@@ -424,8 +632,13 @@
             arcoiris.style.display = 'none';
             glitch.style.display = 'none';
             contenedor.classList.remove('fiesta');
-            document.documentElement.style.setProperty('--color-titi', '#00FFFF');
+            document.documentElement.style.setProperty('--color-titi', '#00E5FF');
             ojosCerrados();
+            boca.setAttribute('x', '84');
+            boca.setAttribute('y', '96');
+            boca.setAttribute('width', '32');
+            boca.setAttribute('height', '6');
+            boca.setAttribute('rx', '3');
             iniciarAburrimiento();
         }
 
@@ -453,6 +666,9 @@
             pixelAburrido.style.display = 'none';
         }
 
+        // ==========================================
+        // VOZ Y MICRÓFONO
+        // ==========================================
         function hablar(texto) {
             hablando = true;
             detenerAburrimiento();
@@ -468,24 +684,26 @@
             if (voz) utterance.voice = voz;
 
             utterance.lang = 'es-ES';
-            utterance.pitch = 1.6;
+            utterance.pitch = 1.55;
             utterance.rate = 1.05;
 
+            // Animación de boca pastilla
             let abierta = false;
             if (animacionBoca) clearInterval(animacionBoca);
             animacionBoca = setInterval(() => {
-                boca.setAttribute('height', abierta ? '5' : '11');
-                boca.setAttribute('y', abierta ? '74' : '71');
+                const hActual = abierta ? 7 : 14;
+                const yActual = abierta ? 95 : 91;
+                boca.setAttribute('height', hActual);
+                boca.setAttribute('y', yActual);
                 abierta = !abierta;
             }, 220);
 
             utterance.onend = () => {
                 clearInterval(animacionBoca);
-                boca.setAttribute('height', '4');
-                boca.setAttribute('y', '75');
+                boca.setAttribute('height', '7');
+                boca.setAttribute('y', '95');
                 hablando = false;
 
-                // Auto-escucha para seguir la conversación
                 if (despierto) {
                     setTimeout(() => {
                         if (despierto && !hablando) iniciarMicrofono();
@@ -547,7 +765,6 @@
             reconocimiento.onerror = (event) => {
                 escuchando = false;
                 if (event.error === 'no-speech' || event.error === 'aborted') {
-                    // silencio: no molestamos, programamos dormir
                     timerDormir = setTimeout(() => {
                         if (despierto && !hablando) dormir();
                     }, 20000);
@@ -576,7 +793,13 @@
             iniciarMicrofono();
         });
 
+        // Inicio en modo siesta con carita dormida
         ojosCerrados();
+        boca.setAttribute('x', '84');
+        boca.setAttribute('y', '96');
+        boca.setAttribute('width', '32');
+        boca.setAttribute('height', '6');
+        boca.setAttribute('rx', '3');
         iniciarAburrimiento();
     </script>
 </body>
