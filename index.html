@@ -22,8 +22,8 @@
         #avatar {
             opacity: 0.25;
             transition: opacity 0.6s ease, width 0.45s ease, height 0.45s ease, transform 0.45s ease;
-            width: 82vmin; height: 82vmin;
-            max-width: 680px; max-height: 680px;
+            width: 74vmin; height: 74vmin;
+            max-width: 620px; max-height: 620px;
             z-index: 12;
         }
 
@@ -33,25 +33,26 @@
             position: fixed;
             right: 18px;
             bottom: 18px;
-            width: 110px;
-            height: 110px;
-            max-width: 110px;
-            max-height: 110px;
+            width: 105px;
+            height: 105px;
+            max-width: 105px;
+            max-height: 105px;
             opacity: 1;
             z-index: 35;
             transform: none;
             pointer-events: none;
         }
 
+        /* Panel de Modo Siesta: Hora -> Fecha -> Clima */
         #panel-siesta {
             position: absolute;
-            top: 30px;
+            top: 18px;
             left: 0;
             width: 100%;
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 4px;
+            gap: 2px;
             color: #7C9BB3;
             z-index: 10;
             pointer-events: none;
@@ -62,15 +63,24 @@
         body.con-media #panel-siesta { opacity: 0; }
 
         #reloj-siesta {
-            font-size: 28px;
+            font-size: 30px;
             font-weight: 300;
             letter-spacing: 3px;
+            color: #9EC0D8;
+        }
+
+        #fecha-siesta {
+            font-size: 14px;
+            opacity: 0.85;
+            letter-spacing: 0.6px;
+            color: #7C9BB3;
         }
 
         #clima-siesta {
             font-size: 13px;
             opacity: 0.85;
             letter-spacing: 0.5px;
+            color: #7C9BB3;
         }
 
         #boton-hablar {
@@ -85,18 +95,17 @@
             pointer-events: none;
         }
 
-        /* Botón de stop discreto (sin texto, solo ícono) */
         #btn-silencio {
             position: absolute;
-            top: 16px;
-            right: 18px;
+            top: 14px;
+            right: 16px;
             background: rgba(255,255,255,0.08);
             color: #D3E6F5;
             border: 1px solid rgba(124,155,179,0.45);
             border-radius: 50%;
-            width: 46px;
-            height: 46px;
-            font-size: 22px;
+            width: 44px;
+            height: 44px;
+            font-size: 20px;
             line-height: 1;
             opacity: 0.55;
             z-index: 50;
@@ -111,22 +120,29 @@
         #texto-ayuda {
             color: #A9C7D9;
             position: absolute;
-            bottom: 22px;
+            bottom: 14px;
             font-size: 14px;
             opacity: 0.75;
             z-index: 15;
             text-align: center;
         }
 
+        /* Texto "Tú: ..." arriba, sin tapar la cara de Titi */
         #estado-extra {
             color: #A9C7D9;
             position: absolute;
-            top: 100px;
-            font-size: 14px;
-            opacity: 0.9;
-            z-index: 15;
+            top: 6px;
+            left: 0;
+            width: 100%;
+            font-size: 13px;
+            opacity: 0.92;
+            z-index: 16;
             text-align: center;
-            padding: 0 12px;
+            padding: 0 68px;
+            box-sizing: border-box;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         #nieve {
@@ -215,7 +231,7 @@
             transition: height 0.5s ease;
         }
 
-        /* Panel de media (YouTube) */
+        /* Panel de media / YouTube */
         #panel-media {
             position: absolute;
             inset: 4% 8% 14% 8%;
@@ -227,7 +243,7 @@
             border: 1px solid rgba(124, 155, 179, 0.35);
             border-radius: 22px;
             z-index: 25;
-            padding: 18px;
+            padding: 16px;
             box-sizing: border-box;
             text-align: center;
             color: #A9C7D9;
@@ -235,8 +251,8 @@
         #panel-media.activo { display: flex; }
 
         #media-titulo {
-            font-size: 19px;
-            margin-bottom: 12px;
+            font-size: 18px;
+            margin-bottom: 8px;
             letter-spacing: 1px;
             color: #D3E6F5;
         }
@@ -244,7 +260,7 @@
         #media-info {
             font-size: 13px;
             opacity: 0.85;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
             min-height: 18px;
         }
 
@@ -256,14 +272,15 @@
             border-radius: 14px;
             display: block;
             background: #000;
+            pointer-events: auto;
         }
 
         #btn-cerrar-media {
-            margin-top: 12px;
+            margin-top: 10px;
             background: rgba(255,255,255,0.1);
             color: #D3E6F5;
             border: 1px solid rgba(124,155,179,0.45);
-            padding: 10px 20px;
+            padding: 9px 18px;
             border-radius: 10px;
             font-family: monospace;
             font-size: 14px;
@@ -303,14 +320,16 @@
         <div id="media-titulo">Música</div>
         <div id="media-info"></div>
         <iframe id="yt-frame"
-                allow="autoplay; encrypted-media; picture-in-picture"
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                 allowfullscreen></iframe>
         <button id="btn-cerrar-media">Cerrar / modo normal</button>
     </div>
 
+    <!-- Orden exacto: Hora -> Fecha -> Clima -->
     <div id="panel-siesta">
         <div id="reloj-siesta">--:--</div>
-        <div id="clima-siesta">Cargando clima...</div>
+        <div id="fecha-siesta">-- --- ----</div>
+        <div id="clima-siesta">Santa Cruz, Bolivia · Cargando...</div>
     </div>
 
     <div id="estado-extra"></div>
@@ -342,6 +361,7 @@
         const btnCerrarMedia = document.getElementById('btn-cerrar-media');
 
         const relojSiesta = document.getElementById('reloj-siesta');
+        const fechaSiesta = document.getElementById('fecha-siesta');
         const climaSiesta = document.getElementById('clima-siesta');
 
         let hablando = false;
@@ -360,15 +380,20 @@
         let timerDormir = null;
 
         const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
+        const URL_YOUTUBE = "https://titi-brain.onrender.com/youtube?q=";
 
         // ==========================================
-        // RELOJ Y CLIMA EN MODO SIESTA
+        // RELOJ, FECHA Y CLIMA EN MODO SIESTA
         // ==========================================
         function actualizarRelojSiesta() {
             const ahora = new Date();
             const hh = String(ahora.getHours()).padStart(2, '0');
             const mm = String(ahora.getMinutes()).padStart(2, '0');
             relojSiesta.innerText = `${hh}:${mm}`;
+
+            const dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+            const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+            fechaSiesta.innerText = `${dias[ahora.getDay()]} ${ahora.getDate()} ${meses[ahora.getMonth()]} ${ahora.getFullYear()}`;
         }
 
         function descripcionClima(codigo) {
@@ -393,10 +418,10 @@
                 if (cw && typeof cw.temperature === 'number') {
                     const temp = Math.round(cw.temperature);
                     const desc = descripcionClima(cw.weathercode);
-                    climaSiesta.innerText = `${temp}°C · ${desc}`;
+                    climaSiesta.innerText = `Santa Cruz, Bolivia · ${temp}°C ${desc}`;
                 }
             } catch (e) {
-                climaSiesta.innerText = '';
+                climaSiesta.innerText = 'Santa Cruz, Bolivia · Sin datos';
             }
         }
 
@@ -534,7 +559,6 @@
             crearLucesNavidad();
             if (conMusica) {
                 reproducirMedia('navidad');
-                // Con música no cerramos solos a los 60s; dejamos 10 min de margen
                 timerModo = setTimeout(() => {
                     if (modoActivo === 'navidad') restaurarModoNormal();
                 }, 600000);
@@ -593,9 +617,9 @@
         }
 
         // ==========================================
-        // MEDIA (YouTube embebido)
+        // MEDIA / YOUTUBE REAL
         // ==========================================
-        function reproducirMedia(tipo = 'fiesta', queryCustom = null, tituloCustom = null) {
+        async function reproducirMedia(tipo = 'fiesta', queryCustom = null, tituloCustom = null) {
             mediaActiva = true;
             document.body.classList.add('con-media');
             panelMedia.classList.add('activo');
@@ -609,20 +633,33 @@
                 query = queryCustom || 'villancicos navideños español';
                 titulo = tituloCustom || '🎄 Villancicos navideños';
             } else if (tipo === 'fiesta') {
-                query = queryCustom || 'música fiesta dance mix';
+                query = queryCustom || 'música fiesta dance mix español';
                 titulo = tituloCustom || '🎉 Modo fiesta';
             } else if (tipo === 'video') {
                 query = queryCustom || 'video divertido';
                 titulo = tituloCustom || '📺 Video';
             } else {
-                query = queryCustom || 'música relajante';
+                query = queryCustom || 'música relajante español';
                 titulo = tituloCustom || '🎵 Música';
             }
 
             mediaTitulo.innerText = titulo;
-            mediaInfo.innerText = 'Si el video no inicia solo, toca ▶ sobre el reproductor.';
+            mediaInfo.innerText = 'Buscando en YouTube...';
+            ytFrame.src = '';
 
-            ytFrame.src = `https://www.youtube.com/embed?listType=search&list=${encodeURIComponent(query)}&autoplay=1&rel=0&modestbranding=1`;
+            try {
+                const resp = await fetch(URL_YOUTUBE + encodeURIComponent(query));
+                const data = await resp.json();
+
+                if (data && data.video_id) {
+                    mediaInfo.innerText = 'Si no inicia solo, toca ▶ en el video.';
+                    ytFrame.src = `https://www.youtube.com/embed/${data.video_id}?autoplay=1&playsinline=1&rel=0&modestbranding=1`;
+                } else {
+                    mediaInfo.innerText = 'No encontré un video reproducible. Prueba con otra frase.';
+                }
+            } catch (e) {
+                mediaInfo.innerText = 'No pude conectar con YouTube.';
+            }
         }
 
         function detenerMedia() {
@@ -658,7 +695,7 @@
         }
 
         // ==========================================
-        // HABLAR (simple, sin interrupción por voz)
+        // HABLAR (sin interrupción por voz)
         // ==========================================
         function detenerHabla() {
             const sintesis = window.speechSynthesis;
@@ -840,7 +877,6 @@
                 estadoExtra.innerText = "Tú: " + texto;
                 cancelarTemporizadoresDormir();
 
-                // Comandos locales
                 if (/(cállate|callate|silencio|para de hablar|detente|basta titi|para titi)/.test(t)) {
                     detenerHabla();
                     return;
