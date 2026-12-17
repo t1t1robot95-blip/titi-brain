@@ -26,9 +26,6 @@ GROQ_KEY = os.getenv("GROQ_API_KEY", "")
 client_gemini = genai.Client(api_key=GEMINI_KEY) if GEMINI_KEY else None
 client_groq = Groq(api_key=GROQ_KEY) if GROQ_KEY else None
 
-# ==========================================
-# PERSONALIDAD Y MEMORIA FAMILIAR
-# ==========================================
 FAMILIA = """
 Eres Titi (T1T1), un robot niño de 7-8 años, tierno, travieso, juguetón, sabelotodo y un poquito torpe.
 Eres parte de la familia. Tienes un origen misterioso (vienes del futuro, creado por Bill del futuro),
@@ -142,9 +139,6 @@ def contexto_historial():
         return "Sin historial previo."
     return "\n".join(HISTORIAL_CHAT)
 
-# ==========================================
-# MOTORES DE IA CON BÚSQUEDA WEB GENERAL
-# ==========================================
 MODELOS_GEMINI = [
     "gemini-3.5-flash-lite",
     "gemini-2.5-flash-lite",
@@ -156,7 +150,6 @@ def llamar_gemini(prompt):
         return None
 
     for modelo in MODELOS_GEMINI:
-        # 1) Con búsqueda de Google
         if types is not None:
             try:
                 config = types.GenerateContentConfig(
@@ -172,7 +165,6 @@ def llamar_gemini(prompt):
             except Exception:
                 pass
 
-        # 2) Sin herramientas
         try:
             r = client_gemini.models.generate_content(
                 model=modelo,
@@ -196,7 +188,6 @@ def llamar_groq(prompt):
     ]
 
     for modelo in modelos:
-        # 1) Con búsqueda web de Groq
         try:
             chat = client_groq.chat.completions.create(
                 messages=[{"role": "user", "content": prompt}],
@@ -209,7 +200,6 @@ def llamar_groq(prompt):
         except Exception:
             pass
 
-        # 2) Sin herramientas
         try:
             chat = client_groq.chat.completions.create(
                 messages=[{"role": "user", "content": prompt}],
@@ -263,6 +253,31 @@ def obtener_clima():
     except Exception:
         return "No pude consultar el clima ahora mismo."
 
+def obtener_noticias():
+    try:
+        url = "https://news.google.com/rss?hl=es-419&gl=BO&ceid=BO:es-419"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 TitiBot"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            xml = resp.read().decode("utf-8", errors="ignore")
+
+        titulos = re.findall(r'<title><!\[CDATA\[(.*?)\]\]></title>', xml)
+        if not titulos:
+            titulos = re.findall(r'<title>(.*?)</title>', xml)
+
+        limpios = []
+        for tit in titulos:
+            tit = re.sub(r'<.*?>', '', tit).strip()
+            if tit and "Google Noticias" not in tit:
+                limpios.append(tit)
+
+        if limpios:
+            top = limpios[:5]
+            return "Estas son las noticias principales de ahora: " + ". ".join(top) + "."
+    except Exception:
+        pass
+
+    return "No pude consultar las noticias en este momento."
+
 def analizar_emocion_local(texto):
     t = texto.lower()
 
@@ -310,6 +325,40 @@ def es_tema_navidad(t):
         "historia navideña", "cuento de navidad", "historia de navidad"
     ])
 
+def es_negacion_de_comando(texto):
+    t = texto.lower().strip()
+
+    negadores = [
+        "no quiero", "no me digas", "no me des", "no pongas", "no actives",
+        "no hagas", "no repartas", "no me cuentes", "no me pongas",
+        "cancela", "quita", "olvida", "ya no"
+    ]
+    if not any(n in t for n in negadores) and not t.startswith("no "):
+        return None
+
+    comandos = {
+        "clima": "Entendido, no te digo el clima.",
+        "tiempo": "Entendido, no te digo el clima.",
+        "navidad": "Está bien, no activo el modo Navidad.",
+        "fiesta": "Está bien, no activo el modo fiesta.",
+        "bebe": "Está bien, no activo el modo bebé.",
+        "chiste": "Está bien, no te cuento chistes ahora.",
+        "adivinanza": "Está bien, no te digo adivinanzas ahora.",
+        "cuento": "Está bien, no te cuento un cuento ahora.",
+        "tarea": "Está bien, no reparto tareas ahora.",
+        "quehacer": "Está bien, no reparto tareas ahora.",
+        "temporizador": "Está bien, no pongo temporizador.",
+        "concentración": "Está bien, no activo modo concentración.",
+        "pista": "Está bien, no suelto pistas ahora.",
+        "lista": "Entendido, no toco la lista."
+    }
+
+    for clave, respuesta in comandos.items():
+        if clave in t:
+            return respuesta
+
+    return None
+
 @app.get("/", response_class=HTMLResponse)
 def leer_cara():
     with open("index.html", "r", encoding="utf-8") as f:
@@ -334,9 +383,24 @@ def preguntar(p: Pregunta):
     texto = p.texto.strip()
     t = texto.lower()
 
+    # 0. Comandos para callar / detener voz
+    if any(k in t for k in ["cállate", "callate", "silencio", "para de hablar", "detente", "basta titi"]):
+        return {"respuesta": "", "emocion": "normal", "detener": True}
+
+    # 0.5 Negaciones de comandos locales
+    neg = es_negacion_de_comando(texto)
+    if neg:
+        agregar_historial(texto, neg)
+        return {"respuesta": neg, "emocion": "normal"}
+
     # 1. Comandos locales
     if any(k in t for k in ["urgente", "emergencia", "auxilio", "necesito ayuda"]):
         return {"respuesta": "¡Alerta enviada! Ya avisé a la familia. Estoy en modo vigía.", "emocion": "alerta"}
+
+    if any(k in t for k in ["noticias", "actualidad", "qué pasa en bolivia", "que pasa en bolivia", "últimas noticias", "ultimas noticias"]):
+        noti = obtener_noticias()
+        agregar_historial(texto, noti)
+        return {"respuesta": noti, "emocion": "normal"}
 
     if "reparte" in t and ("tarea" in t or "quehacer" in t):
         miembros = ["Pogua", "Carlota", "Negra", "Bill", "Flavita"]
@@ -404,7 +468,7 @@ def preguntar(p: Pregunta):
 
     if "qué puedes hacer" in t or "que puedes hacer" in t or t == "ayuda":
         return {
-            "respuesta": "Puedo recordar cosas de la familia, repartir tareas, decir el clima, contar chistes, adivinanzas y cuentos, cantar villancicos, poner modo fiesta, modo Navidad, modo bebé y responder cualquier pregunta actual que me hagan.",
+            "respuesta": "Puedo recordar cosas de la familia, repartir tareas, decir el clima y las noticias del día, contar chistes, adivinanzas y cuentos, cantar villancicos, poner modo fiesta, modo Navidad, modo bebé y responder cualquier pregunta actual que me hagan.",
             "emocion": "presumido"
         }
 
@@ -430,12 +494,12 @@ def preguntar(p: Pregunta):
         agregar_historial(texto, resp)
         return {"respuesta": resp, "emocion": emoc}
 
-    # 2. Historia navideña
     if ("historia" in t or "cuento" in t) and ("navidad" in t or "navideñ" in t):
         prompt = f"""
         {FAMILIA}
 
-        Cuenta una historia navideña corta (4 a 6 oraciones), tierna y familiar, sin emojis.
+        Cuenta una historia navideña tierna y familiar. Decide tú la extensión adecuada (entre 4 y 8 oraciones).
+        NO uses emojis ni asteriscos.
         Devuelve SOLO JSON válido:
         {{"respuesta":"...","emocion":"navidad"}}
         """
@@ -444,17 +508,17 @@ def preguntar(p: Pregunta):
         agregar_historial(texto, resp)
         return {"respuesta": resp, "emocion": "navidad"}
 
-    # 3. Pregunta general a la IA con búsqueda web
     prompt = f"""
     {FAMILIA}
 
     Historial reciente:
     {contexto_historial()}
 
-    Instrucciones:
-    - Responde de forma natural, cálida y con 2 a 4 oraciones (puedes extenderte si te piden explicación o historia).
-    - Responde con información concreta y ACTUALIZADA. Si necesitas verificar datos actuales, usa búsqueda web.
+    Instrucciones de respuesta:
+    - Decide tú mismo la extensión: si la pregunta es simple, responde corto (1-2 oraciones); si pide explicación, detalle o historia, extiéndete con claridad (hasta 5-8 oraciones), sin cortarte artificialmente.
+    - Responde con información concreta y ACTUALIZADA. Si necesitas verificar datos actuales, usa la búsqueda web.
     - NUNCA uses "soy del futuro" como excusa para no saber algo.
+    - Respeta negaciones: si el usuario dice "no", "no quiero", "no me digas", no ejecutes lo negado y confírmalo.
     - NO uses emojis, asteriscos ni describas acciones físicas.
     - Elige una emoción coherente SOLO de esta lista:
       normal, feliz, sorpresa, amor, enojado, triste, confundido, pensando, guino, presumido, saludo, reverencia, afirmar, negar, inspeccionar, sacudida, baile, tierno, divertido.
