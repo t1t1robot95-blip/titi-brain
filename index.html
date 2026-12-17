@@ -43,7 +43,6 @@
             pointer-events: none;
         }
 
-        /* Panel de Modo Siesta: Hora -> Fecha -> Clima */
         #panel-siesta {
             position: absolute;
             top: 18px;
@@ -127,7 +126,6 @@
             text-align: center;
         }
 
-        /* Texto "Tú: ..." arriba, sin tapar la cara de Titi */
         #estado-extra {
             color: #A9C7D9;
             position: absolute;
@@ -231,7 +229,6 @@
             transition: height 0.5s ease;
         }
 
-        /* Panel de media / YouTube */
         #panel-media {
             position: absolute;
             inset: 4% 8% 14% 8%;
@@ -247,6 +244,7 @@
             box-sizing: border-box;
             text-align: center;
             color: #A9C7D9;
+            pointer-events: auto;
         }
         #panel-media.activo { display: flex; }
 
@@ -257,11 +255,55 @@
             color: #D3E6F5;
         }
 
+        #visualizador {
+            display: flex;
+            align-items: flex-end;
+            gap: 7px;
+            height: 72px;
+            margin-bottom: 8px;
+        }
+        .barra {
+            width: 10px;
+            height: 18px;
+            background: #5CA8D6;
+            border-radius: 5px 5px 2px 2px;
+            opacity: 0.85;
+            animation: onda 0.9s infinite ease-in-out alternate;
+            animation-play-state: paused;
+        }
+        #panel-media.reproduciendo .barra { animation-play-state: running; }
+        .barra:nth-child(2) { animation-delay: 0.1s; }
+        .barra:nth-child(3) { animation-delay: 0.2s; }
+        .barra:nth-child(4) { animation-delay: 0.3s; }
+        .barra:nth-child(5) { animation-delay: 0.15s; }
+        .barra:nth-child(6) { animation-delay: 0.25s; }
+        .barra:nth-child(7) { animation-delay: 0.35s; }
+        .barra:nth-child(8) { animation-delay: 0.05s; }
+        @keyframes onda {
+            0% { height: 14px; }
+            100% { height: 68px; }
+        }
+
         #media-info {
             font-size: 13px;
             opacity: 0.85;
             margin-bottom: 8px;
             min-height: 18px;
+        }
+
+        #btn-play-audio {
+            display: none;
+            margin: 4px 0 8px 0;
+            background: #1F6E9A;
+            color: #FFFFFF;
+            border: none;
+            padding: 11px 22px;
+            border-radius: 12px;
+            font-family: monospace;
+            font-size: 16px;
+            cursor: pointer;
+            z-index: 40;
+            pointer-events: auto;
         }
 
         #yt-frame {
@@ -270,7 +312,7 @@
             min-height: 200px;
             border: none;
             border-radius: 14px;
-            display: block;
+            display: none;
             background: #000;
             pointer-events: auto;
         }
@@ -286,6 +328,18 @@
             font-size: 14px;
             cursor: pointer;
             z-index: 40;
+        }
+
+        /* Modos del panel media */
+        #panel-media.modo-video #visualizador,
+        #panel-media.modo-video #btn-play-audio {
+            display: none !important;
+        }
+        #panel-media.modo-video #yt-frame {
+            display: block;
+        }
+        #panel-media.modo-audio #yt-frame {
+            display: none;
         }
     </style>
 </head>
@@ -318,22 +372,35 @@
 
     <div id="panel-media">
         <div id="media-titulo">Música</div>
+        <div id="visualizador">
+            <div class="barra"></div>
+            <div class="barra"></div>
+            <div class="barra"></div>
+            <div class="barra"></div>
+            <div class="barra"></div>
+            <div class="barra"></div>
+            <div class="barra"></div>
+            <div class="barra"></div>
+        </div>
         <div id="media-info"></div>
+        <button id="btn-play-audio">▶ Reproducir música</button>
         <iframe id="yt-frame"
                 allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                 allowfullscreen></iframe>
         <button id="btn-cerrar-media">Cerrar / modo normal</button>
     </div>
 
-    <!-- Orden exacto: Hora -> Fecha -> Clima -->
+    <!-- Orden: Hora -> Fecha -> Clima (sin ubicación) -->
     <div id="panel-siesta">
         <div id="reloj-siesta">--:--</div>
         <div id="fecha-siesta">-- --- ----</div>
-        <div id="clima-siesta">Santa Cruz, Bolivia · Cargando...</div>
+        <div id="clima-siesta">Cargando clima...</div>
     </div>
 
     <div id="estado-extra"></div>
     <div id="texto-ayuda">[ Toca la pantalla para hablar ]</div>
+
+    <audio id="audio-player" preload="none" loop></audio>
 
     <script type="module" src="https://cdn.jsdelivr.net/npm/boopface@0.10.3/boopface.js"></script>
 
@@ -357,8 +424,10 @@
         const panelMedia = document.getElementById('panel-media');
         const mediaTitulo = document.getElementById('media-titulo');
         const mediaInfo = document.getElementById('media-info');
+        const btnPlayAudio = document.getElementById('btn-play-audio');
         const ytFrame = document.getElementById('yt-frame');
         const btnCerrarMedia = document.getElementById('btn-cerrar-media');
+        const audioPlayer = document.getElementById('audio-player');
 
         const relojSiesta = document.getElementById('reloj-siesta');
         const fechaSiesta = document.getElementById('fecha-siesta');
@@ -373,6 +442,7 @@
         let modoActivo = null;
         let timerModo = null;
         let mediaActiva = false;
+        let tipoMediaActual = 'fiesta';
 
         const TIEMPO_CABEZADA_MS = 45000;
         const TIEMPO_DORMIR_MS = 60000;
@@ -381,6 +451,13 @@
 
         const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
         const URL_YOUTUBE = "https://titi-brain.onrender.com/youtube?q=";
+
+        // Streams de audio reales (SomaFM)
+        const STREAMS = {
+            fiesta: "https://ice1.somafm.com/u80s-128-mp3",
+            navidad: "https://ice1.somafm.com/xmasinfrisko-128-mp3",
+            relax: "https://ice1.somafm.com/groovesalad-128-mp3"
+        };
 
         // ==========================================
         // RELOJ, FECHA Y CLIMA EN MODO SIESTA
@@ -418,10 +495,10 @@
                 if (cw && typeof cw.temperature === 'number') {
                     const temp = Math.round(cw.temperature);
                     const desc = descripcionClima(cw.weathercode);
-                    climaSiesta.innerText = `Santa Cruz, Bolivia · ${temp}°C ${desc}`;
+                    climaSiesta.innerText = `${temp}°C ${desc}`;
                 }
             } catch (e) {
-                climaSiesta.innerText = 'Santa Cruz, Bolivia · Sin datos';
+                climaSiesta.innerText = 'Sin datos';
             }
         }
 
@@ -613,38 +690,87 @@
             detenerMedia();
             avatar.classList.remove('mini');
             document.body.classList.remove('con-media');
-            if (despierto && !enExhibicion) jugarExpresion('idle');
+            if (despierto && !enExhibicion) {
+                jugarExpresion('idle');
+                programarDormirPorInactividad();
+            }
         }
 
         // ==========================================
-        // MEDIA / YOUTUBE REAL
+        // MEDIA: AUDIO REAL + VIDEO YOUTUBE
         // ==========================================
-        async function reproducirMedia(tipo = 'fiesta', queryCustom = null, tituloCustom = null) {
+        function desbloquearAudio() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            } catch (e) {}
+        }
+
+        function intentarReproducirAudio() {
+            if (!audioPlayer.src) return;
+            const p = audioPlayer.play();
+            if (p && typeof p.then === 'function') {
+                p.then(() => {
+                    panelMedia.classList.add('reproduciendo');
+                    btnPlayAudio.style.display = 'none';
+                    mediaInfo.innerText = 'Sonando música... Titi sigue en la esquina.';
+                }).catch(() => {
+                    panelMedia.classList.remove('reproduciendo');
+                    btnPlayAudio.style.display = 'inline-block';
+                    mediaInfo.innerText = 'Pulsa «▶ Reproducir música» para activar el audio.';
+                });
+            }
+        }
+
+        function reproducirMedia(tipo = 'fiesta', queryCustom = null, tituloCustom = null) {
+            if (tipo === 'video') {
+                reproducirVideo(queryCustom || 'video divertido', tituloCustom || '📺 Video');
+                return;
+            }
+
             mediaActiva = true;
+            tipoMediaActual = tipo;
             document.body.classList.add('con-media');
             panelMedia.classList.add('activo');
+            panelMedia.classList.remove('modo-video');
+            panelMedia.classList.add('modo-audio');
             avatar.classList.add('mini');
             avatar.classList.add('despierto');
 
-            let query = '';
-            let titulo = '';
+            ytFrame.src = '';
 
-            if (tipo === 'navidad') {
-                query = queryCustom || 'villancicos navideños español';
-                titulo = tituloCustom || '🎄 Villancicos navideños';
-            } else if (tipo === 'fiesta') {
-                query = queryCustom || 'música fiesta dance mix español';
-                titulo = tituloCustom || '🎉 Modo fiesta';
-            } else if (tipo === 'video') {
-                query = queryCustom || 'video divertido';
-                titulo = tituloCustom || '📺 Video';
-            } else {
-                query = queryCustom || 'música relajante español';
-                titulo = tituloCustom || '🎵 Música';
-            }
+            let titulo = '';
+            if (tipo === 'navidad') titulo = tituloCustom || '🎄 Villancicos navideños';
+            else if (tipo === 'fiesta') titulo = tituloCustom || '🎉 Modo fiesta';
+            else titulo = tituloCustom || '🎵 Música';
 
             mediaTitulo.innerText = titulo;
-            mediaInfo.innerText = 'Buscando en YouTube...';
+            mediaInfo.innerText = 'Cargando música...';
+
+            const streamUrl = STREAMS[tipo] || STREAMS.fiesta;
+            audioPlayer.src = streamUrl;
+
+            panelMedia.classList.remove('reproduciendo');
+            btnPlayAudio.style.display = 'inline-block';
+
+            // Intentamos autoarrancar; si Chrome lo bloquea, queda el botón visible
+            intentarReproducirAudio();
+        }
+
+        async function reproducirVideo(query, titulo) {
+            mediaActiva = true;
+            tipoMediaActual = 'video';
+            document.body.classList.add('con-media');
+            panelMedia.classList.add('activo');
+            panelMedia.classList.remove('modo-audio');
+            panelMedia.classList.add('modo-video');
+            avatar.classList.add('mini');
+            avatar.classList.add('despierto');
+
+            detenerAudioSolo();
+
+            mediaTitulo.innerText = titulo || '📺 Video';
+            mediaInfo.innerText = 'Buscando video en YouTube...';
             ytFrame.src = '';
 
             try {
@@ -652,7 +778,7 @@
                 const data = await resp.json();
 
                 if (data && data.video_id) {
-                    mediaInfo.innerText = 'Si no inicia solo, toca ▶ en el video.';
+                    mediaInfo.innerText = 'Si no inicia solo, toca ▶ sobre el video.';
                     ytFrame.src = `https://www.youtube.com/embed/${data.video_id}?autoplay=1&playsinline=1&rel=0&modestbranding=1`;
                 } else {
                     mediaInfo.innerText = 'No encontré un video reproducible. Prueba con otra frase.';
@@ -662,10 +788,24 @@
             }
         }
 
+        function detenerAudioSolo() {
+            try {
+                audioPlayer.pause();
+                audioPlayer.currentTime = 0;
+            } catch (e) {}
+            panelMedia.classList.remove('reproduciendo');
+        }
+
         function detenerMedia() {
             mediaActiva = false;
+            detenerAudioSolo();
+            audioPlayer.src = '';
             ytFrame.src = '';
+            btnPlayAudio.style.display = 'none';
             panelMedia.classList.remove('activo');
+            panelMedia.classList.remove('reproduciendo');
+            panelMedia.classList.remove('modo-audio');
+            panelMedia.classList.remove('modo-video');
             avatar.classList.remove('mini');
             document.body.classList.remove('con-media');
         }
@@ -731,7 +871,7 @@
                 hablando = false;
                 if (enExhibicion) return;
 
-                if (despierto && !mediaActiva && !modoActivo) {
+                if (despierto && !mediaActiva) {
                     setTimeout(() => {
                         if (despierto && !hablando && !enExhibicion) iniciarMicrofono();
                     }, 500);
@@ -896,13 +1036,14 @@
 
                 if (t.includes('villancico') || t.includes('música navideña') || t.includes('musica navideña') || t.includes('canta navidad')) {
                     activarModoNavidad(60000, true);
+                    jugarExpresion('success');
                     hablar("¡Feliz Navidad! Aquí van los villancicos.");
                     return;
                 }
 
                 if (t.includes('pon video') || t.includes('reproduce video') || t.includes('pon el video') || t.includes('youtube')) {
                     const limpio = texto.replace(/titi/ig, '').replace(/pon(me)?( el)? video( de)?/ig, '').replace(/reproduce( el)? video( de)?/ig, '').replace(/youtube/ig, '').trim();
-                    reproducirMedia('video', limpio || 'video divertido', '📺 Video: ' + (limpio || 'video divertido'));
+                    reproducirVideo(limpio || 'video divertido', '📺 Video: ' + (limpio || 'video divertido'));
                     hablar("Listo, buscando el video.");
                     return;
                 }
@@ -928,17 +1069,6 @@
                     }
 
                     const emocionRecibida = datos.emocion || 'normal';
-
-                    if (emocionRecibida === 'navidad') {
-                        activarModoNavidad(60000, false);
-                    } else if (emocionRecibida === 'fiesta') {
-                        activarModoFiesta();
-                    } else if (emocionRecibida === 'bebe') {
-                        activarModoBebe(60000);
-                    } else if (emocionRecibida === 'glitch') {
-                        activarModoRoto(12000);
-                    }
-
                     aplicarEmocion(emocionRecibida);
 
                     if (datos.respuesta) {
@@ -979,6 +1109,8 @@
         // EVENTOS
         // ==========================================
         boton.addEventListener('click', () => {
+            desbloquearAudio();
+
             if (enExhibicion) return;
 
             if (hablando) {
@@ -998,11 +1130,29 @@
 
         btnSilencio.addEventListener('click', (e) => {
             e.stopPropagation();
+            desbloquearAudio();
             detenerHabla();
+        });
+
+        btnPlayAudio.addEventListener('click', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            desbloquearAudio();
+            intentarReproducirAudio();
+        });
+
+        panelMedia.addEventListener('click', (e) => {
+            if (e.target === panelMedia || e.target.id === 'visualizador' || e.target.classList.contains('barra')) {
+                desbloquearAudio();
+                if (panelMedia.classList.contains('modo-audio') && !panelMedia.classList.contains('reproduciendo')) {
+                    intentarReproducirAudio();
+                }
+            }
         });
 
         btnCerrarMedia.addEventListener('click', (e) => {
             e.stopPropagation();
+            desbloquearAudio();
             restaurarModoNormal();
         });
 
