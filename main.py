@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
 import os, json, random, re, urllib.request
+from urllib.parse import quote_plus
 from datetime import datetime
 from google import genai
 from groq import Groq
@@ -376,6 +377,26 @@ def get_sw():
 def get_icon():
     return FileResponse("icono.png", media_type="image/png")
 
+@app.get("/youtube")
+def buscar_youtube(q: str = "música fiesta"):
+    try:
+        query = quote_plus(q)
+        url = f"https://www.youtube.com/results?search_query={query}&hl=es&gl=BO"
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36",
+            "Accept-Language": "es-BO,es;q=0.9"
+        })
+        with urllib.request.urlopen(req, timeout=7) as resp:
+            html = resp.read().decode("utf-8", errors="ignore")
+
+        ids = re.findall(r'"videoId":"([a-zA-Z0-9_-]{11})"', html)
+        if ids:
+            return {"video_id": ids[0]}
+    except Exception:
+        pass
+
+    return {"video_id": None}
+
 @app.post("/preguntar")
 def preguntar(p: Pregunta):
     global LISTA_COMPRAS
@@ -383,17 +404,14 @@ def preguntar(p: Pregunta):
     texto = p.texto.strip()
     t = texto.lower()
 
-    # 0. Comandos para callar / detener voz
     if any(k in t for k in ["cállate", "callate", "silencio", "para de hablar", "detente", "basta titi"]):
         return {"respuesta": "", "emocion": "normal", "detener": True}
 
-    # 0.5 Negaciones de comandos locales
     neg = es_negacion_de_comando(texto)
     if neg:
         agregar_historial(texto, neg)
         return {"respuesta": neg, "emocion": "normal"}
 
-    # 1. Comandos locales
     if any(k in t for k in ["urgente", "emergencia", "auxilio", "necesito ayuda"]):
         return {"respuesta": "¡Alerta enviada! Ya avisé a la familia. Estoy en modo vigía.", "emocion": "alerta"}
 
