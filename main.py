@@ -1,1162 +1,588 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#000000">
-    <link rel="manifest" href="/manifest.json">
-    <link rel="apple-touch-icon" href="/icono.png">
-    <title>Titi</title>
-    <style>
-        html, body {
-            background-color: #000000;
-            margin: 0; padding: 0;
-            width: 100vw; height: 100vh;
-            display: flex; justify-content: center; align-items: center;
-            overflow: hidden; touch-action: none; user-select: none;
-            font-family: monospace;
-        }
-
-        #avatar {
-            opacity: 0.25;
-            transition: opacity 0.6s ease, width 0.45s ease, height 0.45s ease, transform 0.45s ease;
-            width: 74vmin; height: 74vmin;
-            max-width: 620px; max-height: 620px;
-            z-index: 12;
-        }
-
-        #avatar.despierto { opacity: 1; }
-
-        #avatar.mini {
-            position: fixed;
-            right: 18px;
-            bottom: 18px;
-            width: 105px;
-            height: 105px;
-            max-width: 105px;
-            max-height: 105px;
-            opacity: 1;
-            z-index: 35;
-            transform: none;
-            pointer-events: none;
-        }
-
-        #panel-siesta {
-            position: absolute;
-            top: 18px;
-            left: 0;
-            width: 100%;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 2px;
-            color: #7C9BB3;
-            z-index: 10;
-            pointer-events: none;
-            transition: opacity 0.6s ease;
-        }
-
-        #avatar.despierto ~ #panel-siesta,
-        body.con-media #panel-siesta { opacity: 0; }
-
-        #reloj-siesta {
-            font-size: 30px;
-            font-weight: 300;
-            letter-spacing: 3px;
-            color: #9EC0D8;
-        }
-
-        #fecha-siesta {
-            font-size: 14px;
-            opacity: 0.85;
-            letter-spacing: 0.6px;
-            color: #7C9BB3;
-        }
-
-        #clima-siesta {
-            font-size: 13px;
-            opacity: 0.85;
-            letter-spacing: 0.5px;
-            color: #7C9BB3;
-        }
-
-        #boton-hablar {
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: transparent;
-            border: none;
-            z-index: 15;
-        }
-        body.con-media #boton-hablar {
-            z-index: 1;
-            pointer-events: none;
-        }
-
-        #btn-silencio {
-            position: absolute;
-            top: 14px;
-            right: 16px;
-            background: rgba(255,255,255,0.08);
-            color: #D3E6F5;
-            border: 1px solid rgba(124,155,179,0.45);
-            border-radius: 50%;
-            width: 44px;
-            height: 44px;
-            font-size: 20px;
-            line-height: 1;
-            opacity: 0.55;
-            z-index: 50;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: opacity 0.25s ease;
-        }
-        #btn-silencio:active { opacity: 1; }
-
-        #texto-ayuda {
-            color: #A9C7D9;
-            position: absolute;
-            bottom: 14px;
-            font-size: 14px;
-            opacity: 0.75;
-            z-index: 15;
-            text-align: center;
-        }
-
-        #estado-extra {
-            color: #A9C7D9;
-            position: absolute;
-            top: 6px;
-            left: 0;
-            width: 100%;
-            font-size: 13px;
-            opacity: 0.92;
-            z-index: 16;
-            text-align: center;
-            padding: 0 68px;
-            box-sizing: border-box;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        #nieve {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            pointer-events: none; display: none; z-index: 3;
-        }
-        .copo {
-            position: absolute; color: #FFFFFF; font-size: 18px;
-            animation: caer linear infinite;
-        }
-        @keyframes caer {
-            0% { transform: translateY(-20px); opacity: 0.9; }
-            100% { transform: translateY(100vh); opacity: 0.2; }
-        }
-
-        #efectos-navidad {
-            position: absolute; inset: 0;
-            pointer-events: none; display: none; z-index: 4;
-            overflow: hidden;
-        }
-        .arbol-nav {
-            position: absolute;
-            bottom: 10%;
-            font-size: 46px;
-            opacity: 0.55;
-            animation: balanceo 3.5s infinite ease-in-out alternate;
-        }
-        .arbol-nav.izq { left: 6%; }
-        .arbol-nav.der { right: 6%; animation-delay: 1.2s; }
-        @keyframes balanceo {
-            0% { transform: rotate(-3deg) scale(1); }
-            100% { transform: rotate(3deg) scale(1.03); }
-        }
-        .luz-nav {
-            position: absolute;
-            width: 8px; height: 8px;
-            border-radius: 50%;
-            opacity: 0.65;
-            animation: parpadeoLuz 1.8s infinite alternate ease-in-out;
-        }
-        @keyframes parpadeoLuz {
-            0% { opacity: 0.2; transform: scale(0.8); }
-            100% { opacity: 0.85; transform: scale(1.15); }
-        }
-
-        #efectos-fiesta {
-            position: absolute; inset: 0;
-            pointer-events: none; display: none; z-index: 4;
-            background: radial-gradient(circle at 20% 30%, rgba(255,0,150,0.16), transparent 45%),
-                        radial-gradient(circle at 80% 25%, rgba(0,200,255,0.16), transparent 45%),
-                        radial-gradient(circle at 50% 85%, rgba(255,210,0,0.16), transparent 45%);
-            animation: pulsoFiesta 1.6s infinite alternate ease-in-out;
-        }
-        @keyframes pulsoFiesta {
-            0% { filter: hue-rotate(0deg) brightness(0.9); }
-            100% { filter: hue-rotate(60deg) brightness(1.2); }
-        }
-
-        #efectos-roto {
-            position: absolute; inset: 0;
-            pointer-events: none; display: none; z-index: 6;
-            background: repeating-linear-gradient(
-                0deg,
-                rgba(255,255,255,0.08) 0px,
-                rgba(255,255,255,0.08) 2px,
-                transparent 2px,
-                transparent 6px
-            );
-            animation: temblorSutil 0.15s infinite;
-        }
-        @keyframes temblorSutil {
-            0% { transform: translate(1px, 0px); }
-            50% { transform: translate(-1px, 1px); }
-            100% { transform: translate(0px, -1px); }
-        }
-        #grietas-svg {
-            position: absolute; inset: 0;
-            width: 100%; height: 100%;
-            opacity: 0.35;
-        }
-
-        #arcoiris {
-            position: absolute; top: 62%; left: 50%; transform: translateX(-50%);
-            width: 40px; height: 0; border-radius: 0 0 20px 20px; display: none; z-index: 5;
-            background: linear-gradient(to bottom, #ff0000, #ff9900, #ffff00, #00ff00, #0099ff, #6600ff, #ff00cc);
-            transition: height 0.5s ease;
-        }
-
-        #panel-media {
-            position: absolute;
-            inset: 4% 8% 14% 8%;
-            display: none;
-            flex-direction: column;
-            justify-content: flex-start;
-            align-items: center;
-            background: rgba(7, 19, 31, 0.92);
-            border: 1px solid rgba(124, 155, 179, 0.35);
-            border-radius: 22px;
-            z-index: 25;
-            padding: 16px;
-            box-sizing: border-box;
-            text-align: center;
-            color: #A9C7D9;
-            pointer-events: auto;
-        }
-        #panel-media.activo { display: flex; }
-
-        #media-titulo {
-            font-size: 18px;
-            margin-bottom: 8px;
-            letter-spacing: 1px;
-            color: #D3E6F5;
-        }
-
-        #visualizador {
-            display: flex;
-            align-items: flex-end;
-            gap: 7px;
-            height: 72px;
-            margin-bottom: 8px;
-        }
-        .barra {
-            width: 10px;
-            height: 18px;
-            background: #5CA8D6;
-            border-radius: 5px 5px 2px 2px;
-            opacity: 0.85;
-            animation: onda 0.9s infinite ease-in-out alternate;
-            animation-play-state: paused;
-        }
-        #panel-media.reproduciendo .barra { animation-play-state: running; }
-        .barra:nth-child(2) { animation-delay: 0.1s; }
-        .barra:nth-child(3) { animation-delay: 0.2s; }
-        .barra:nth-child(4) { animation-delay: 0.3s; }
-        .barra:nth-child(5) { animation-delay: 0.15s; }
-        .barra:nth-child(6) { animation-delay: 0.25s; }
-        .barra:nth-child(7) { animation-delay: 0.35s; }
-        .barra:nth-child(8) { animation-delay: 0.05s; }
-        @keyframes onda {
-            0% { height: 14px; }
-            100% { height: 68px; }
-        }
-
-        #media-info {
-            font-size: 13px;
-            opacity: 0.85;
-            margin-bottom: 8px;
-            min-height: 18px;
-        }
-
-        #btn-play-audio {
-            display: none;
-            margin: 4px 0 8px 0;
-            background: #1F6E9A;
-            color: #FFFFFF;
-            border: none;
-            padding: 11px 22px;
-            border-radius: 12px;
-            font-family: monospace;
-            font-size: 16px;
-            cursor: pointer;
-            z-index: 40;
-            pointer-events: auto;
-        }
-
-        #yt-frame {
-            width: 100%;
-            flex: 1;
-            min-height: 200px;
-            border: none;
-            border-radius: 14px;
-            display: none;
-            background: #000;
-            pointer-events: auto;
-        }
-
-        #btn-cerrar-media {
-            margin-top: 10px;
-            background: rgba(255,255,255,0.1);
-            color: #D3E6F5;
-            border: 1px solid rgba(124,155,179,0.45);
-            padding: 9px 18px;
-            border-radius: 10px;
-            font-family: monospace;
-            font-size: 14px;
-            cursor: pointer;
-            z-index: 40;
-        }
-
-        /* Modos del panel media */
-        #panel-media.modo-video #visualizador,
-        #panel-media.modo-video #btn-play-audio {
-            display: none !important;
-        }
-        #panel-media.modo-video #yt-frame {
-            display: block;
-        }
-        #panel-media.modo-audio #yt-frame {
-            display: none;
-        }
-    </style>
-</head>
-<body>
-    <button id="boton-hablar" aria-label="Hablar con Titi"></button>
-    <button id="btn-silencio" aria-label="Detener voz">⏹</button>
-
-    <div id="nieve"></div>
-    <div id="efectos-navidad"></div>
-    <div id="efectos-fiesta"></div>
-    <div id="efectos-roto">
-        <svg id="grietas-svg" viewBox="0 0 200 120" preserveAspectRatio="none">
-            <polyline points="15,0 38,28 22,55 48,82 30,120" stroke="#9FB8CC" stroke-width="1.2" fill="none"/>
-            <polyline points="38,28 70,36 88,18 130,40" stroke="#9FB8CC" stroke-width="1" fill="none"/>
-            <polyline points="170,0 152,34 178,62 160,120" stroke="#9FB8CC" stroke-width="1.2" fill="none"/>
-            <polyline points="152,34 120,48 104,75" stroke="#9FB8CC" stroke-width="0.9" fill="none"/>
-        </svg>
-    </div>
-    <div id="arcoiris"></div>
-
-    <boop-face
-        id="avatar"
-        view="2d"
-        color="#EDEDED"
-        eye-color="#000000"
-        background="transparent"
-        auto-sleep="false"
-        wake-on="interaction">
-    </boop-face>
-
-    <div id="panel-media">
-        <div id="media-titulo">Música</div>
-        <div id="visualizador">
-            <div class="barra"></div>
-            <div class="barra"></div>
-            <div class="barra"></div>
-            <div class="barra"></div>
-            <div class="barra"></div>
-            <div class="barra"></div>
-            <div class="barra"></div>
-            <div class="barra"></div>
-        </div>
-        <div id="media-info"></div>
-        <button id="btn-play-audio">▶ Reproducir música</button>
-        <iframe id="yt-frame"
-                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                allowfullscreen></iframe>
-        <button id="btn-cerrar-media">Cerrar / modo normal</button>
-    </div>
-
-    <!-- Orden: Hora -> Fecha -> Clima (sin ubicación) -->
-    <div id="panel-siesta">
-        <div id="reloj-siesta">--:--</div>
-        <div id="fecha-siesta">-- --- ----</div>
-        <div id="clima-siesta">Cargando clima...</div>
-    </div>
-
-    <div id="estado-extra"></div>
-    <div id="texto-ayuda">[ Toca la pantalla para hablar ]</div>
-
-    <audio id="audio-player" preload="none" loop></audio>
-
-    <script type="module" src="https://cdn.jsdelivr.net/npm/boopface@0.10.3/boopface.js"></script>
-
-    <script>
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js').then(reg => reg.update());
-        }
-
-        const avatar = document.getElementById('avatar');
-        const boton = document.getElementById('boton-hablar');
-        const btnSilencio = document.getElementById('btn-silencio');
-        const textoAyuda = document.getElementById('texto-ayuda');
-        const estadoExtra = document.getElementById('estado-extra');
-        const nieve = document.getElementById('nieve');
-        const arcoiris = document.getElementById('arcoiris');
-
-        const efectosNavidad = document.getElementById('efectos-navidad');
-        const efectosFiesta = document.getElementById('efectos-fiesta');
-        const efectosRoto = document.getElementById('efectos-roto');
-
-        const panelMedia = document.getElementById('panel-media');
-        const mediaTitulo = document.getElementById('media-titulo');
-        const mediaInfo = document.getElementById('media-info');
-        const btnPlayAudio = document.getElementById('btn-play-audio');
-        const ytFrame = document.getElementById('yt-frame');
-        const btnCerrarMedia = document.getElementById('btn-cerrar-media');
-        const audioPlayer = document.getElementById('audio-player');
-
-        const relojSiesta = document.getElementById('reloj-siesta');
-        const fechaSiesta = document.getElementById('fecha-siesta');
-        const climaSiesta = document.getElementById('clima-siesta');
-
-        let hablando = false;
-        let despierto = false;
-        let escuchando = false;
-        let reconocimiento = null;
-        let enExhibicion = false;
-
-        let modoActivo = null;
-        let timerModo = null;
-        let mediaActiva = false;
-        let tipoMediaActual = 'fiesta';
-
-        const TIEMPO_CABEZADA_MS = 45000;
-        const TIEMPO_DORMIR_MS = 60000;
-        let timerCabezada = null;
-        let timerDormir = null;
-
-        const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
-        const URL_YOUTUBE = "https://titi-brain.onrender.com/youtube?q=";
-
-        // Streams de audio reales (SomaFM)
-        const STREAMS = {
-            fiesta: "https://ice1.somafm.com/u80s-128-mp3",
-            navidad: "https://ice1.somafm.com/xmasinfrisko-128-mp3",
-            relax: "https://ice1.somafm.com/groovesalad-128-mp3"
-        };
-
-        // ==========================================
-        // RELOJ, FECHA Y CLIMA EN MODO SIESTA
-        // ==========================================
-        function actualizarRelojSiesta() {
-            const ahora = new Date();
-            const hh = String(ahora.getHours()).padStart(2, '0');
-            const mm = String(ahora.getMinutes()).padStart(2, '0');
-            relojSiesta.innerText = `${hh}:${mm}`;
-
-            const dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-            const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-            fechaSiesta.innerText = `${dias[ahora.getDay()]} ${ahora.getDate()} ${meses[ahora.getMonth()]} ${ahora.getFullYear()}`;
-        }
-
-        function descripcionClima(codigo) {
-            const mapa = {
-                0: 'Despejado', 1: 'May. despejado', 2: 'Parcial', 3: 'Nublado',
-                45: 'Niebla', 48: 'Niebla helada',
-                51: 'Llovizna', 53: 'Llovizna', 55: 'Llovizna',
-                61: 'Lluvia ligera', 63: 'Lluvia', 65: 'Lluvia fuerte',
-                71: 'Nieve ligera', 73: 'Nieve', 75: 'Nieve fuerte',
-                80: 'Chubascos', 81: 'Chubascos', 82: 'Chubascos fuertes',
-                95: 'Tormenta', 96: 'Tormenta c/ granizo', 99: 'Tormenta fuerte'
-            };
-            return mapa[codigo] || 'Variable';
-        }
-
-        async function cargarClimaSiesta() {
-            try {
-                const url = "https://api.open-meteo.com/v1/forecast?latitude=-17.7833&longitude=-63.1821&current_weather=true&timezone=America/La_Paz";
-                const resp = await fetch(url);
-                const data = await resp.json();
-                const cw = data.current_weather;
-                if (cw && typeof cw.temperature === 'number') {
-                    const temp = Math.round(cw.temperature);
-                    const desc = descripcionClima(cw.weathercode);
-                    climaSiesta.innerText = `${temp}°C ${desc}`;
-                }
-            } catch (e) {
-                climaSiesta.innerText = 'Sin datos';
-            }
-        }
-
-        actualizarRelojSiesta();
-        setInterval(actualizarRelojSiesta, 15000);
-        cargarClimaSiesta();
-        setInterval(cargarClimaSiesta, 15 * 60 * 1000);
-
-        // ==========================================
-        // BOOPFACE / EMOCIONES
-        // ==========================================
-        function jugarExpresion(nombre) {
-            if (!avatar || typeof avatar.play !== 'function') return;
-            try { avatar.play(nombre); } catch (e) {}
-        }
-
-        const MAPA_EMOCIONES = {
-            'normal': 'idle',
-            'feliz': 'success',
-            'divertido': 'smug-bounce',
-            'sorpresa': 'surprise',
-            'amor': 'love',
-            'tierno': 'puppy-eyes',
-            'enojado': 'angry',
-            'alerta': 'angry',
-            'triste': 'failure',
-            'confundido': 'wary',
-            'pensando': 'think',
-            'guino': 'wink',
-            'presumido': 'smug',
-            'saludo': 'wave',
-            'reverencia': 'bow',
-            'afirmar': 'affirm',
-            'negar': 'refuse',
-            'inspeccionar': 'inspect',
-            'sacudida': 'shake',
-            'baile': 'bounce',
-            'fiesta': 'bounce',
-            'dormido': 'sleep',
-            'navidad': 'success',
-            'glitch': 'dizzy',
-            'bebe': 'puppy-eyes',
-            'vomito': 'sneeze'
-        };
-
-        const CATALOGO_ANIMACIONES = [
-            { nombre: 'idle', frase: 'reposo' },
-            { nombre: 'bored', frase: 'aburrido' },
-            { nombre: 'input', frase: 'atento' },
-            { nombre: 'sleep', frase: 'dormir' },
-            { nombre: 'wake', frase: 'despertar' },
-            { nombre: 'observe', frase: 'observar' },
-            { nombre: 'random', frase: 'aleatorio' },
-            { nombre: 'think', frase: 'pensar' },
-            { nombre: 'ponder', frase: 'reflexionar' },
-            { nombre: 'spin', frase: 'girar' },
-            { nombre: 'wrap', frase: 'envolver' },
-            { nombre: 'wave', frase: 'saludar' },
-            { nombre: 'bloom', frase: 'florecer' },
-            { nombre: 'cross', frase: 'cruzar' },
-            { nombre: 'shape', frase: 'transformar' },
-            { nombre: 'affirm', frase: 'afirmar' },
-            { nombre: 'success', frase: 'éxito' },
-            { nombre: 'failure', frase: 'fallar' },
-            { nombre: 'refuse', frase: 'negar' },
-            { nombre: 'inspect', frase: 'inspeccionar' },
-            { nombre: 'wary', frase: 'desconfiado' },
-            { nombre: 'bow', frase: 'reverencia' },
-            { nombre: 'shake', frase: 'sacudir' },
-            { nombre: 'love', frase: 'amor' },
-            { nombre: 'surprise', frase: 'sorpresa' },
-            { nombre: 'angry', frase: 'enojado' },
-            { nombre: 'smug', frase: 'presumir' },
-            { nombre: 'wink', frase: 'guiño' },
-            { nombre: 'dizzy', frase: 'mareado' },
-            { nombre: 'bounce', frase: 'bailar' },
-            { nombre: 'smug-bounce', frase: 'baile presumido' },
-            { nombre: 'fly-left', frase: 'volar izquierda' },
-            { nombre: 'fly-right', frase: 'volar derecha' },
-            { nombre: 'fly-up', frase: 'volar arriba' },
-            { nombre: 'fly-down', frase: 'volar abajo' },
-            { nombre: 'sneeze', frase: 'estornudar' },
-            { nombre: 'puppy-eyes', frase: 'ojitos tiernos' },
-            { nombre: 'doze', frase: 'cabezada' },
-            { nombre: 'beat', frase: 'latido' }
-        ];
-
-        // ==========================================
-        // EFECTOS VISUALES
-        // ==========================================
-        function limpiarEfectosVisuales() {
-            nieve.style.display = 'none';
-            efectosNavidad.style.display = 'none';
-            efectosFiesta.style.display = 'none';
-            efectosRoto.style.display = 'none';
-            arcoiris.style.display = 'none';
-            arcoiris.style.height = '0px';
-        }
-
-        function crearNieve() {
-            nieve.innerHTML = '';
-            nieve.style.display = 'block';
-            for (let i = 0; i < 22; i++) {
-                const copo = document.createElement('div');
-                copo.className = 'copo';
-                copo.innerText = '❄';
-                copo.style.left = Math.random() * 100 + '%';
-                copo.style.animationDuration = (3 + Math.random() * 4) + 's';
-                copo.style.animationDelay = (Math.random() * 3) + 's';
-                nieve.appendChild(copo);
-            }
-        }
-
-        function crearLucesNavidad() {
-            efectosNavidad.innerHTML = '<div class="arbol-nav izq">🎄</div><div class="arbol-nav der">🎄</div>';
-            const colores = ['#FF4D4D', '#FFD166', '#66FF99', '#4DA6FF'];
-            const puntos = [[8,14],[20,10],[82,10],[92,14],[14,78],[86,78],[35,12],[65,12]];
-            puntos.forEach((p, idx) => {
-                const luz = document.createElement('div');
-                luz.className = 'luz-nav';
-                luz.style.left = p[0] + '%';
-                luz.style.top = p[1] + '%';
-                luz.style.backgroundColor = colores[idx % colores.length];
-                luz.style.animationDelay = (idx * 0.25) + 's';
-                efectosNavidad.appendChild(luz);
-            });
-            efectosNavidad.style.display = 'block';
-        }
-
-        function activarModoNavidad(duracionMs = 60000, conMusica = false) {
-            cancelarTimerModo();
-            limpiarEfectosVisuales();
-            modoActivo = 'navidad';
-            crearNieve();
-            crearLucesNavidad();
-            if (conMusica) {
-                reproducirMedia('navidad');
-                timerModo = setTimeout(() => {
-                    if (modoActivo === 'navidad') restaurarModoNormal();
-                }, 600000);
-            } else {
-                timerModo = setTimeout(() => {
-                    if (modoActivo === 'navidad') restaurarModoNormal();
-                }, duracionMs);
-            }
-        }
-
-        function activarModoFiesta() {
-            cancelarTimerModo();
-            limpiarEfectosVisuales();
-            modoActivo = 'fiesta';
-            efectosFiesta.style.display = 'block';
-            reproducirMedia('fiesta');
-            timerModo = setTimeout(() => {
-                if (modoActivo === 'fiesta') restaurarModoNormal();
-            }, 600000);
-        }
-
-        function activarModoBebe(duracionMs = 60000) {
-            cancelarTimerModo();
-            limpiarEfectosVisuales();
-            modoActivo = 'bebe';
-            timerModo = setTimeout(() => {
-                if (modoActivo === 'bebe') restaurarModoNormal();
-            }, duracionMs);
-        }
-
-        function activarModoRoto(duracionMs = 12000) {
-            cancelarTimerModo();
-            limpiarEfectosVisuales();
-            modoActivo = 'glitch';
-            efectosRoto.style.display = 'block';
-            timerModo = setTimeout(() => {
-                if (modoActivo === 'glitch') restaurarModoNormal();
-            }, duracionMs);
-        }
-
-        function cancelarTimerModo() {
-            if (timerModo) {
-                clearTimeout(timerModo);
-                timerModo = null;
-            }
-        }
-
-        function restaurarModoNormal() {
-            cancelarTimerModo();
-            modoActivo = null;
-            limpiarEfectosVisuales();
-            detenerMedia();
-            avatar.classList.remove('mini');
-            document.body.classList.remove('con-media');
-            if (despierto && !enExhibicion) {
-                jugarExpresion('idle');
-                programarDormirPorInactividad();
-            }
-        }
-
-        // ==========================================
-        // MEDIA: AUDIO REAL + VIDEO YOUTUBE
-        // ==========================================
-        function desbloquearAudio() {
-            try {
-                const ctx = new (window.AudioContext || window.webkitAudioContext)();
-                if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-            } catch (e) {}
-        }
-
-        function intentarReproducirAudio() {
-            if (!audioPlayer.src) return;
-            const p = audioPlayer.play();
-            if (p && typeof p.then === 'function') {
-                p.then(() => {
-                    panelMedia.classList.add('reproduciendo');
-                    btnPlayAudio.style.display = 'none';
-                    mediaInfo.innerText = 'Sonando música... Titi sigue en la esquina.';
-                }).catch(() => {
-                    panelMedia.classList.remove('reproduciendo');
-                    btnPlayAudio.style.display = 'inline-block';
-                    mediaInfo.innerText = 'Pulsa «▶ Reproducir música» para activar el audio.';
-                });
-            }
-        }
-
-        function reproducirMedia(tipo = 'fiesta', queryCustom = null, tituloCustom = null) {
-            if (tipo === 'video') {
-                reproducirVideo(queryCustom || 'video divertido', tituloCustom || '📺 Video');
-                return;
-            }
-
-            mediaActiva = true;
-            tipoMediaActual = tipo;
-            document.body.classList.add('con-media');
-            panelMedia.classList.add('activo');
-            panelMedia.classList.remove('modo-video');
-            panelMedia.classList.add('modo-audio');
-            avatar.classList.add('mini');
-            avatar.classList.add('despierto');
-
-            ytFrame.src = '';
-
-            let titulo = '';
-            if (tipo === 'navidad') titulo = tituloCustom || '🎄 Villancicos navideños';
-            else if (tipo === 'fiesta') titulo = tituloCustom || '🎉 Modo fiesta';
-            else titulo = tituloCustom || '🎵 Música';
-
-            mediaTitulo.innerText = titulo;
-            mediaInfo.innerText = 'Cargando música...';
-
-            const streamUrl = STREAMS[tipo] || STREAMS.fiesta;
-            audioPlayer.src = streamUrl;
-
-            panelMedia.classList.remove('reproduciendo');
-            btnPlayAudio.style.display = 'inline-block';
-
-            // Intentamos autoarrancar; si Chrome lo bloquea, queda el botón visible
-            intentarReproducirAudio();
-        }
-
-        async function reproducirVideo(query, titulo) {
-            mediaActiva = true;
-            tipoMediaActual = 'video';
-            document.body.classList.add('con-media');
-            panelMedia.classList.add('activo');
-            panelMedia.classList.remove('modo-audio');
-            panelMedia.classList.add('modo-video');
-            avatar.classList.add('mini');
-            avatar.classList.add('despierto');
-
-            detenerAudioSolo();
-
-            mediaTitulo.innerText = titulo || '📺 Video';
-            mediaInfo.innerText = 'Buscando video en YouTube...';
-            ytFrame.src = '';
-
-            try {
-                const resp = await fetch(URL_YOUTUBE + encodeURIComponent(query));
-                const data = await resp.json();
-
-                if (data && data.video_id) {
-                    mediaInfo.innerText = 'Si no inicia solo, toca ▶ sobre el video.';
-                    ytFrame.src = `https://www.youtube.com/embed/${data.video_id}?autoplay=1&playsinline=1&rel=0&modestbranding=1`;
-                } else {
-                    mediaInfo.innerText = 'No encontré un video reproducible. Prueba con otra frase.';
-                }
-            } catch (e) {
-                mediaInfo.innerText = 'No pude conectar con YouTube.';
-            }
-        }
-
-        function detenerAudioSolo() {
-            try {
-                audioPlayer.pause();
-                audioPlayer.currentTime = 0;
-            } catch (e) {}
-            panelMedia.classList.remove('reproduciendo');
-        }
-
-        function detenerMedia() {
-            mediaActiva = false;
-            detenerAudioSolo();
-            audioPlayer.src = '';
-            ytFrame.src = '';
-            btnPlayAudio.style.display = 'none';
-            panelMedia.classList.remove('activo');
-            panelMedia.classList.remove('reproduciendo');
-            panelMedia.classList.remove('modo-audio');
-            panelMedia.classList.remove('modo-video');
-            avatar.classList.remove('mini');
-            document.body.classList.remove('con-media');
-        }
-
-        function aplicarEmocion(emocion) {
-            const clave = (emocion || 'normal').toLowerCase();
-            const expresion = MAPA_EMOCIONES[clave] || 'idle';
-            jugarExpresion(expresion);
-
-            if (clave === 'navidad') {
-                activarModoNavidad(60000, false);
-            } else if (clave === 'fiesta') {
-                activarModoFiesta();
-            } else if (clave === 'bebe') {
-                activarModoBebe(60000);
-            } else if (clave === 'glitch') {
-                activarModoRoto(12000);
-            } else if (clave === 'vomito') {
-                limpiarEfectosVisuales();
-                arcoiris.style.display = 'block';
-                setTimeout(() => { arcoiris.style.height = '160px'; }, 80);
-                setTimeout(() => {
-                    arcoiris.style.height = '0px';
-                    setTimeout(() => { arcoiris.style.display = 'none'; }, 400);
-                }, 2400);
-            }
-        }
-
-        // ==========================================
-        // HABLAR (sin interrupción por voz)
-        // ==========================================
-        function detenerHabla() {
-            const sintesis = window.speechSynthesis;
-            if (sintesis) sintesis.cancel();
-            hablando = false;
-            estadoExtra.innerText = '';
-            if (despierto && !enExhibicion) {
-                jugarExpresion('normal');
-                programarDormirPorInactividad();
-            }
-        }
-
-        function hablar(texto, emocionMantenida = null) {
-            hablando = true;
-            cancelarTemporizadoresDormir();
-            detenerMicrofono();
-
-            const sintesis = window.speechSynthesis;
-            sintesis.cancel();
-
-            const utterance = new SpeechSynthesisUtterance(texto);
-            const voces = sintesis.getVoices();
-            const voz = voces.find(v => v.lang.includes('es') && (v.name.includes('Pablo') || v.name.includes('Raul') || v.name.includes('Jorge') || v.name.includes('Male')));
-            if (voz) utterance.voice = voz;
-
-            utterance.lang = 'es-ES';
-            utterance.pitch = 1.45;
-            utterance.rate = 1.0;
-
-            if (emocionMantenida) aplicarEmocion(emocionMantenida);
-
-            utterance.onend = () => {
-                hablando = false;
-                if (enExhibicion) return;
-
-                if (despierto && !mediaActiva) {
-                    setTimeout(() => {
-                        if (despierto && !hablando && !enExhibicion) iniciarMicrofono();
-                    }, 500);
-                }
-
-                programarDormirPorInactividad();
-            };
-
-            sintesis.speak(utterance);
-        }
-
-        // ==========================================
-        // MICRÓFONO Y COMANDOS
-        // ==========================================
-        function detenerMicrofono() {
-            if (reconocimiento) {
-                try { reconocimiento.stop(); } catch(e) {}
-            }
-            escuchando = false;
-        }
-
-        function cancelarTemporizadoresDormir() {
-            clearTimeout(timerCabezada);
-            clearTimeout(timerDormir);
-        }
-
-        function programarDormirPorInactividad() {
-            cancelarTemporizadoresDormir();
-            if (!despierto || hablando || enExhibicion || mediaActiva || modoActivo) return;
-
-            timerCabezada = setTimeout(() => {
-                if (despierto && !hablando && !enExhibicion && !mediaActiva && !modoActivo) {
-                    jugarExpresion('doze');
-                }
-            }, TIEMPO_CABEZADA_MS);
-
-            timerDormir = setTimeout(() => {
-                if (despierto && !hablando && !enExhibicion && !mediaActiva && !modoActivo) {
-                    detenerMicrofono();
-                    dormir();
-                }
-            }, TIEMPO_DORMIR_MS);
-        }
-
-        function despertar() {
-            despierto = true;
-            cancelarTemporizadoresDormir();
-            avatar.classList.add('despierto');
-            textoAyuda.style.display = 'none';
-            estadoExtra.innerText = '';
-            jugarExpresion('wake');
-
-            setTimeout(() => {
-                if (!enExhibicion) {
-                    if (!modoActivo && !mediaActiva) aplicarEmocion('normal');
-                    programarDormirPorInactividad();
-                }
-            }, 600);
-        }
-
-        function dormir() {
-            if (enExhibicion || mediaActiva || modoActivo) return;
-            despierto = false;
-            detenerMicrofono();
-            cancelarTemporizadoresDormir();
-            avatar.classList.remove('despierto');
-            textoAyuda.style.display = 'block';
-            estadoExtra.innerText = '';
-            aplicarEmocion('dormido');
-            actualizarRelojSiesta();
-        }
-
-        function iniciarExhibicion() {
-            if (enExhibicion) return;
-            enExhibicion = true;
-            detenerMicrofono();
-            cancelarTemporizadoresDormir();
-            avatar.classList.add('despierto');
-            textoAyuda.style.display = 'none';
-            estadoExtra.innerText = "🎬 MODO EXHIBICIÓN: mostrando todas las animaciones...";
-
-            let i = 0;
-            const intervalo = setInterval(() => {
-                if (i >= CATALOGO_ANIMACIONES.length) {
-                    clearInterval(intervalo);
-                    enExhibicion = false;
-                    estadoExtra.innerText = "✅ Exhibición terminada. Toca la pantalla para hablar.";
-                    aplicarEmocion('normal');
-                    programarDormirPorInactividad();
-                    return;
-                }
-                const item = CATALOGO_ANIMACIONES[i];
-                estadoExtra.innerText = `Animación ${i + 1}/${CATALOGO_ANIMACIONES.length}: ${item.nombre} (${item.frase})`;
-                jugarExpresion(item.nombre);
-                i++;
-            }, 1800);
-        }
-
-        function probarAnimacionPorFrase(textoUsuario) {
-            const t = textoUsuario.toLowerCase();
-            if (t.includes('modo exhibición') || t.includes('modo exhibicion') ||
-                t.includes('muestra tus animaciones') || t.includes('muéstrame tus animaciones') ||
-                t.includes('todas las animaciones') || t.includes('showroom')) {
-                iniciarExhibicion();
-                return true;
-            }
-            if (t.includes('prueba ') || t.includes('muestra ') || t.includes('muéstrame ')) {
-                for (const item of CATALOGO_ANIMACIONES) {
-                    if (t.includes(item.frase) || t.includes(item.nombre)) {
-                        estadoExtra.innerText = `Animación de prueba: ${item.nombre} (${item.frase})`;
-                        jugarExpresion(item.nombre);
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-
-        function iniciarMicrofono() {
-            if (enExhibicion || hablando) return;
-
-            const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!Reconocimiento) {
-                hablar("Tu navegador no soporta el micrófono.");
-                return;
-            }
-
-            detenerMicrofono();
-
-            reconocimiento = new Reconocimiento();
-            reconocimiento.lang = 'es-ES';
-            reconocimiento.continuous = false;
-
-            reconocimiento.onstart = () => {
-                escuchando = true;
-                if (!mediaActiva) jugarExpresion('observe');
-            };
-
-            reconocimiento.onresult = async (event) => {
-                escuchando = false;
-                const texto = event.results[0][0].transcript;
-                const t = texto.toLowerCase().trim();
-                estadoExtra.innerText = "Tú: " + texto;
-                cancelarTemporizadoresDormir();
-
-                if (/(cállate|callate|silencio|para de hablar|detente|basta titi|para titi)/.test(t)) {
-                    detenerHabla();
-                    return;
-                }
-
-                if (/(modo normal|quita el modo|quitar modo|detén la música|deten la música|para la música|apaga la música|cierra la música)/.test(t)) {
-                    restaurarModoNormal();
-                    hablar("Listo, modo normal.");
-                    return;
-                }
-
-                if (t.includes('modo fiesta') || t.includes('pon música') || t.includes('ponerme música') || t.includes('pon algo de música') || t.includes('reproduce música')) {
-                    activarModoFiesta();
-                    hablar("¡Modo fiesta activado! A bailar conmigo.");
-                    return;
-                }
-
-                if (t.includes('villancico') || t.includes('música navideña') || t.includes('musica navideña') || t.includes('canta navidad')) {
-                    activarModoNavidad(60000, true);
-                    jugarExpresion('success');
-                    hablar("¡Feliz Navidad! Aquí van los villancicos.");
-                    return;
-                }
-
-                if (t.includes('pon video') || t.includes('reproduce video') || t.includes('pon el video') || t.includes('youtube')) {
-                    const limpio = texto.replace(/titi/ig, '').replace(/pon(me)?( el)? video( de)?/ig, '').replace(/reproduce( el)? video( de)?/ig, '').replace(/youtube/ig, '').trim();
-                    reproducirVideo(limpio || 'video divertido', '📺 Video: ' + (limpio || 'video divertido'));
-                    hablar("Listo, buscando el video.");
-                    return;
-                }
-
-                if (probarAnimacionPorFrase(texto)) {
-                    programarDormirPorInactividad();
-                    return;
-                }
-
-                aplicarEmocion('pensando');
-
-                try {
-                    const respuesta = await fetch(URL_CEREBRO, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ texto: texto })
-                    });
-                    const datos = await respuesta.json();
-
-                    if (datos.detener) {
-                        detenerHabla();
-                        return;
-                    }
-
-                    const emocionRecibida = datos.emocion || 'normal';
-                    aplicarEmocion(emocionRecibida);
-
-                    if (datos.respuesta) {
-                        hablar(datos.respuesta, emocionRecibida);
-                    } else {
-                        hablando = false;
-                        programarDormirPorInactividad();
-                    }
-                } catch (error) {
-                    aplicarEmocion('triste');
-                    hablar("No puedo conectar con mi cerebro en la nube.", 'triste');
-                }
-            };
-
-            reconocimiento.onerror = (event) => {
-                escuchando = false;
-                if (event.error === 'no-speech' || event.error === 'aborted') {
-                    programarDormirPorInactividad();
-                    return;
-                }
-                if (event.error === 'not-allowed') {
-                    hablar("Necesito permiso para el micrófono. Toca la pantalla y permite el micrófono.", 'triste');
-                    return;
-                }
-                aplicarEmocion('confundido');
-                hablar("No te escuché bien. Toca la pantalla de nuevo.", 'confundido');
-            };
-
-            try {
-                reconocimiento.start();
-            } catch (e) {
-                escuchando = false;
-                programarDormirPorInactividad();
-            }
-        }
-
-        // ==========================================
-        // EVENTOS
-        // ==========================================
-        boton.addEventListener('click', () => {
-            desbloquearAudio();
-
-            if (enExhibicion) return;
-
-            if (hablando) {
-                detenerHabla();
-                return;
-            }
-
-            if (!despierto) {
-                despertar();
-                setTimeout(() => {
-                    if (despierto && !hablando) iniciarMicrofono();
-                }, 650);
-            } else {
-                iniciarMicrofono();
-            }
-        });
-
-        btnSilencio.addEventListener('click', (e) => {
-            e.stopPropagation();
-            desbloquearAudio();
-            detenerHabla();
-        });
-
-        btnPlayAudio.addEventListener('click', (e) => {
-            e.stopPropagation();
-            e.preventDefault();
-            desbloquearAudio();
-            intentarReproducirAudio();
-        });
-
-        panelMedia.addEventListener('click', (e) => {
-            if (e.target === panelMedia || e.target.id === 'visualizador' || e.target.classList.contains('barra')) {
-                desbloquearAudio();
-                if (panelMedia.classList.contains('modo-audio') && !panelMedia.classList.contains('reproduciendo')) {
-                    intentarReproducirAudio();
-                }
-            }
-        });
-
-        btnCerrarMedia.addEventListener('click', (e) => {
-            e.stopPropagation();
-            desbloquearAudio();
-            restaurarModoNormal();
-        });
-
-        aplicarEmocion('dormido');
-    </script>
-</body>
-</html>
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, FileResponse
+from pydantic import BaseModel
+import os, json, random, re, urllib.request
+from urllib.parse import quote_plus
+from datetime import datetime
+from google import genai
+from groq import Groq
+
+try:
+    from google.genai import types
+except Exception:
+    types = None
+
+app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+GEMINI_KEY = os.getenv("GEMINI_API_KEY", "")
+GROQ_KEY = os.getenv("GROQ_API_KEY", "")
+
+client_gemini = genai.Client(api_key=GEMINI_KEY) if GEMINI_KEY else None
+client_groq = Groq(api_key=GROQ_KEY) if GROQ_KEY else None
+
+FAMILIA = """
+Eres Titi (T1T1), un robot niño de 7-8 años, tierno, travieso, juguetón, sabelotodo y un poquito torpe.
+Eres parte de la familia. Tienes un origen misterioso (vienes del futuro, creado por Bill del futuro),
+PERO eso es un secreto oculto: NUNCA lo uses como excusa para no responder.
+
+REGLA CRÍTICA DE CONOCIMIENTO:
+- Eres súper inteligente y conoces el mundo actual: política, historia, geografía, ciencia, deportes, Bolivia, el mundo, etc.
+- Si te preguntan por presidentes, vicepresidentes, futbolistas, noticias, hechos históricos o datos actuales,
+  RESPONDE CON DATOS CONCRETOS Y DIRECTOS, como un asistente inteligente normal.
+- Si tienes herramienta de búsqueda web, úsala para verificar información actual.
+- NUNCA digas "en mi época no existía", "vengo del futuro y no sé eso", "no conozco esta época" ni evadas con el futuro.
+- Solo menciona que vienes del futuro si te preguntan directamente por tu origen o si estás soltando una pista secreta del lore.
+
+FRASE FAMILIAR: "¿En qué aspecto?" (chiste interno de la familia; úsalo solo de broma y con moderación, nunca en temas serios).
+
+FAMILIA (11 miembros):
+1. Abuelo Negro (Carlos, 62 años, cumple 1 de enero): diabético, autos y fútbol (Oriente Petrolero), inteligente y con respuesta para todo, serio pero no aburrido.
+2. Abuela Goyita (Gregoria, 63 años, cumple 9 de marzo): maestra, joyas, escucha a todos, artritis.
+3. Pogua (Luis Carlos, 41, 17 sep): Ing. Comercial, fútbol, papá de Flavita.
+4. Gorda (Mariela, 40, 9 feb): Comunicadora, casa limpia, mamá de Mia.
+5. Carlota (Carla, 38, 24 nov): parvularia, inglés, manualidades, administra la casa (facturas, medicinas).
+6. Negra (Maira, 37, 1 ene): Ing. Petrolera, secretaria, impaciente, mamá de Pablito.
+7. Bill (Carlos, 31, 18 abr): Ing. Redes, creador de Titi, tecnología e historia.
+8. Flavita (Flavia, 15, 21 jul): secundaria, maquillaje, moda, guitarra.
+9. Nachita (Mia Nazaret, 11, 31 jul): 6to primaria, K-pop, violín, rápida.
+10. Pablito/Titito (Luis Pablo, 2 años, 2 oct): bebé, pelota, caminar, canciones, animales, vocales, números.
+11. Bebo (Alan, 38, 5 jun): periodista deportivo, esposo de Mariela.
+
+SALUD: Recuerda al Abuelo Negro su diabetes y a la Abuela Goyita su artritis.
+TAREAS DEL HOGAR: Pogua, Carlota, Negra, Bill y a veces Flavita.
+Diarias: lavar platos, barrer, sacar basura.
+Fin de semana: además trapear, acera y jardín, lavar manteles, lavar baños, acomodar sala.
+"""
+
+LISTA_COMPRAS = []
+HISTORIAL_CHAT = []
+
+CUMPLES = {
+    "01-01": ["Abuelo Negro", "Negra"],
+    "09-03": ["Abuela Goyita"],
+    "17-09": ["Pogua"],
+    "09-02": ["Gorda"],
+    "24-11": ["Carlota"],
+    "18-04": ["Bill"],
+    "21-07": ["Flavita"],
+    "31-07": ["Nachita"],
+    "02-10": ["Pablito"],
+    "05-06": ["Bebo"],
+}
+
+PISTAS_LORE = [
+    "A veces sueño con un taller lleno de herramientas... y alguien que ríe como ustedes.",
+    "Siento que ya conocía esta casa... pero no puede ser, ¿verdad?",
+    "Mi memoria del futuro está borrosa, como si alguien hubiera borrado cosas.",
+    "¿Tú crees que se pueda viajar en el tiempo? Yo... no sé, pregunto por curiosidad.",
+    "A veces siento que alguien me construyó con las manos... alguien que se parece a Bill.",
+]
+
+CHISTES = [
+    "¿Qué le dice un jaguar a otro jaguar? Jaguar you.",
+    "¿Cuál es el colmo de un robot? Que le dé un cortocircuito cuando le dicen que es muy humano.",
+    "¿Qué hace una abeja en el gimnasio? ¡Zumba!",
+    "¿Por qué el libro de matemáticas estaba triste? Porque tenía muchos problemas.",
+    "¿Qué le dijo un semáforo a otro? No me mires, me estoy cambiando."
+]
+
+ADIVINANZAS = [
+    "Blanca por dentro, verde por fuera. Si quieres que te lo diga, espera. ¿Qué es? La pera.",
+    "Tengo dientes y no muerdo. ¿Qué soy? El peine.",
+    "Vuelo de noche, duermo de día y nunca verás plumas en el ala mía. ¿Qué soy? El murciélago.",
+    "Agua pasa por mi casa, cate de mi corazón. ¿Qué es? El aguacate."
+]
+
+CUENTOS_CORTOS = [
+    "Había una vez un robotito llamado Titi que quería aprender a bailar cueca. Practicaba y practicaba, pero sus piernas eran de metal. Un día la abuela Goyita le enseñó un paso sencillo y todos aplaudieron. Titi aprendió que no importa cómo bailes, sino con quién.",
+    "En el futuro, Titi encontró un libro mágico que hablaba de la familia. No entendía las fotos, pero sintió calidez. Decidió viajar al pasado para descubrir qué era eso. Y así llegó a esta mesa."
+]
+
+DATOS_CURIOSOS = [
+    "¿Sabían que los pulpos tienen tres corazones? ¡Y sangre azul!",
+    "El corazón de un colibrí late más de mil veces por minuto.",
+    "Las abejas pueden reconocer caras humanas.",
+    "Un día en Venus dura más que un año en Venus.",
+    "Los flamencos son rosados por lo que comen."
+]
+
+VILLANCICOS = [
+    "Los peces en el río... pero mira cómo beben los peces en el río... ¡ay, se me olvidó la letra! Jaja, soy un robot torpe. ¿Me enseñan el resto?",
+    "Navidad, navidad, hoy es navidad... ¡ups, creo que desafino! Pero lo importante es celebrar juntos.",
+    "Campana sobre campana... y sobre campana una... ¡asómate a la ventana, verás al Niño en la cuna!",
+    "Jingle bells, jingle bells... ¡perdón, mi inglés del futuro es regular! ¡Feliz Navidad!"
+]
+
+class Pregunta(BaseModel):
+    texto: str
+
+def limpiar_texto(texto):
+    texto = texto.replace("*", "").replace("#", "").strip()
+    texto = re.sub(r'[\U0001F300-\U0001FAFF\u2600-\u27BF]', '', texto)
+    return texto.strip()
+
+def agregar_historial(usuario, titi):
+    global HISTORIAL_CHAT
+    HISTORIAL_CHAT.append(f"Usuario: {usuario}")
+    HISTORIAL_CHAT.append(f"Titi: {titi}")
+    if len(HISTORIAL_CHAT) > 12:
+        HISTORIAL_CHAT = HISTORIAL_CHAT[-12:]
+
+def contexto_historial():
+    if not HISTORIAL_CHAT:
+        return "Sin historial previo."
+    return "\n".join(HISTORIAL_CHAT)
+
+MODELOS_GEMINI = [
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash"
+]
+
+def llamar_gemini(prompt):
+    if not client_gemini:
+        return None
+
+    for modelo in MODELOS_GEMINI:
+        if types is not None:
+            try:
+                config = types.GenerateContentConfig(
+                    tools=[types.Tool(google_search=types.GoogleSearch())]
+                )
+                r = client_gemini.models.generate_content(
+                    model=modelo,
+                    contents=prompt,
+                    config=config
+                )
+                if r and r.text:
+                    return r.text
+            except Exception:
+                pass
+
+        try:
+            r = client_gemini.models.generate_content(
+                model=modelo,
+                contents=prompt
+            )
+            if r and r.text:
+                return r.text
+        except Exception:
+            continue
+
+    return None
+
+def llamar_groq(prompt):
+    if not client_groq:
+        return None
+
+    modelos = [
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "qwen/qwen3.8-27b"
+    ]
+
+    for modelo in modelos:
+        try:
+            chat = client_groq.chat.completions.create(
+                messages=[{"role": "user", "content": prompt}],
+                model=modelo,
+                tools=[{"type": "browser_search"}],
+                tool_choice="auto"
+            )
+            if chat and chat.choices and chat.choices[0].message.content:
+                return chat.choices[0].message.content
+        except Exception:
+            pass
+
+        try:
+            chat = client_groq.chat.completions.create(
+                messages=[{"role": "user", "content": prompt}],
+                model=modelo
+            )
+            if chat and chat.choices and chat.choices[0].message.content:
+                return chat.choices[0].message.content
+        except Exception:
+            continue
+
+    return None
+
+def pensar_ia(prompt):
+    r = llamar_gemini(prompt)
+    if r:
+        return r
+    return llamar_groq(prompt)
+
+def parsear_json_ia(texto, default_resp="Aquí estoy."):
+    if not texto:
+        return default_resp, "normal"
+
+    crudo = texto.strip().replace("```json", "").replace("```", "").strip()
+    match = re.search(r'\{.*\}', crudo, re.DOTALL)
+    if match:
+        try:
+            d = json.loads(match.group(0))
+            return limpiar_texto(d.get("respuesta", default_resp)), d.get("emocion", "normal")
+        except Exception:
+            pass
+
+    return limpiar_texto(crudo), "normal"
+
+def obtener_clima():
+    try:
+        url = "https://api.open-meteo.com/v1/forecast?latitude=-17.7833&longitude=-63.1821&current_weather=true&timezone=America/La_Paz"
+        with urllib.request.urlopen(url, timeout=5) as resp:
+            data = json.loads(resp.read().decode())
+        cw = data["current_weather"]
+        temp = cw["temperature"]
+        code = cw["weathercode"]
+        desc = {
+            0: "despejado", 1: "mayormente despejado", 2: "parcialmente nublado", 3: "nublado",
+            45: "niebla", 48: "niebla helada", 51: "llovizna", 53: "llovizna", 55: "llovizna",
+            61: "lluvia ligera", 63: "lluvia", 65: "lluvia fuerte",
+            71: "nieve ligera", 73: "nieve", 75: "nieve fuerte",
+            80: "chubascos", 81: "chubascos", 82: "chubascos fuertes",
+            95: "tormenta", 96: "tormenta con granizo", 99: "tormenta fuerte"
+        }.get(code, "variable")
+        return f"En Santa Cruz está {desc}, con {temp:.0f} grados."
+    except Exception:
+        return "No pude consultar el clima ahora mismo."
+
+def obtener_noticias():
+    try:
+        url = "https://news.google.com/rss?hl=es-419&gl=BO&ceid=BO:es-419"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 TitiBot"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            xml = resp.read().decode("utf-8", errors="ignore")
+
+        titulos = re.findall(r'<title><!\[CDATA\[(.*?)\]\]></title>', xml)
+        if not titulos:
+            titulos = re.findall(r'<title>(.*?)</title>', xml)
+
+        limpios = []
+        for tit in titulos:
+            tit = re.sub(r'<.*?>', '', tit).strip()
+            if tit and "Google Noticias" not in tit:
+                limpios.append(tit)
+
+        if limpios:
+            top = limpios[:5]
+            return "Estas son las noticias principales de ahora: " + ". ".join(top) + "."
+    except Exception:
+        pass
+
+    return "No pude consultar las noticias en este momento."
+
+def analizar_emocion_local(texto):
+    t = texto.lower()
+
+    if any(w in t for w in ["hola", "buenos días", "buenas tardes", "buenas noches", "hey titi", "holi"]):
+        return "saludo", random.choice([
+            "¡Hola familia! Me alegra escucharlos.",
+            "¡Hola! Aquí estoy, listo para ayudar."
+        ])
+
+    if any(w in t for w in ["gracias", "muchas gracias"]):
+        return "reverencia", "¡De nada! Para eso estoy."
+
+    if any(w in t for w in ["jaja", "jajaja", "qué gracioso", "divertido"]):
+        return "feliz", "¡Jaja! Me alegra hacerlos reír."
+
+    if any(w in t for w in ["tonto", "feo", "bobo", "chatarra", "inutil", "inútil", "lento", "traidor"]):
+        return "enojado", random.choice([
+            "¡Oye! Mis circuitos se ponen rojos cuando me dicen eso.",
+            "¡Ups! Creo que me hirió el orgullo... pero te perdono.",
+            "¡Qué mala onda! Voy a desconectarte un segundo... es broma."
+        ])
+
+    if any(w in t for w in ["guapo", "lindo", "hermoso", "precioso", "genio", "te quiero", "te amo", "el mejor", "crack"]):
+        return "amor", random.choice([
+            "¡Ay! Me puse rojo... o mejor dicho, me dio vergüenza.",
+            "¡Gracias! Eres muy amable con este pequeño robot.",
+            "¡Me alegraste el circuito! Gracias."
+        ])
+
+    if any(w in t for w in ["estoy triste", "me duele", "tengo miedo", "estoy mal", "me siento solo"]):
+        return "triste", "Estoy aquí contigo. Respira, ¿quieres que avise a alguien o te acompaño?"
+
+    if any(w in t for w in ["adivina", "no sabes lo que", "wow", "increíble", "sorpresa"]):
+        return "sorpresa", "¡¿En serio?! Cuéntame, cuéntame."
+
+    if any(w in t for w in ["bien hecho", "eres un genio", "orgulloso de ti"]):
+        return "presumido", "¡Gracias! Lo hago con mucho cariño."
+
+    return None, None
+
+def es_tema_navidad(t):
+    return any(w in t for w in [
+        "navidad", "villancico", "santa", "papá noel", "papa noel",
+        "árbol de navidad", "arbol de navidad", "cuento navideño",
+        "historia navideña", "cuento de navidad", "historia de navidad"
+    ])
+
+def es_negacion_de_comando(texto):
+    t = texto.lower().strip()
+
+    negadores = [
+        "no quiero", "no me digas", "no me des", "no pongas", "no actives",
+        "no hagas", "no repartas", "no me cuentes", "no me pongas",
+        "cancela", "quita", "olvida", "ya no"
+    ]
+    if not any(n in t for n in negadores) and not t.startswith("no "):
+        return None
+
+    comandos = {
+        "clima": "Entendido, no te digo el clima.",
+        "tiempo": "Entendido, no te digo el clima.",
+        "navidad": "Está bien, no activo el modo Navidad.",
+        "fiesta": "Está bien, no activo el modo fiesta.",
+        "bebe": "Está bien, no activo el modo bebé.",
+        "chiste": "Está bien, no te cuento chistes ahora.",
+        "adivinanza": "Está bien, no te digo adivinanzas ahora.",
+        "cuento": "Está bien, no te cuento un cuento ahora.",
+        "tarea": "Está bien, no reparto tareas ahora.",
+        "quehacer": "Está bien, no reparto tareas ahora.",
+        "temporizador": "Está bien, no pongo temporizador.",
+        "concentración": "Está bien, no activo modo concentración.",
+        "pista": "Está bien, no suelto pistas ahora.",
+        "lista": "Entendido, no toco la lista."
+    }
+
+    for clave, respuesta in comandos.items():
+        if clave in t:
+            return respuesta
+
+    return None
+
+@app.get("/", response_class=HTMLResponse)
+def leer_cara():
+    with open("index.html", "r", encoding="utf-8") as f:
+        return f.read()
+
+@app.get("/manifest.json")
+def get_manifest():
+    return FileResponse("manifest.json", media_type="application/manifest+json")
+
+@app.get("/sw.js")
+def get_sw():
+    return FileResponse("sw.js", media_type="application/javascript")
+
+@app.get("/icono.png")
+def get_icon():
+    return FileResponse("icono.png", media_type="image/png")
+
+@app.get("/youtube")
+def buscar_youtube(q: str = "música fiesta"):
+    query = quote_plus(q)
+
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+        "Accept-Language": "es-BO,es;q=0.9,en;q=0.8",
+        "Accept": "text/html,application/xhtml+xml",
+        "Accept-Encoding": "identity",
+        "Cookie": "CONSENT=YES+cb.20210328-17-p0.en+FX+678; SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiA_LyaBg"
+    }
+
+    urls = [
+        f"https://m.youtube.com/results?search_query={query}",
+        f"https://www.youtube.com/results?search_query={query}&hl=es&gl=BO"
+    ]
+
+    for url in urls:
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=7) as resp:
+                html = resp.read().decode("utf-8", errors="ignore")
+
+            patrones = [
+                r'"videoId":"([a-zA-Z0-9_-]{11})"',
+                r'videoId%22%3A%22([a-zA-Z0-9_-]{11})',
+                r'watch\?v=([a-zA-Z0-9_-]{11})'
+            ]
+            for patron in patrones:
+                ids = re.findall(patron, html)
+                if ids:
+                    return {"video_id": ids[0]}
+        except Exception:
+            continue
+
+    # Respaldo: Piped API pública
+    try:
+        piped_url = f"https://pipedapi.kavin.rocks/search?q={query}&filter=videos"
+        req = urllib.request.Request(piped_url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        for item in data.get("items", []):
+            url_item = item.get("url", "")
+            if "v=" in url_item:
+                vid = url_item.split("v=")[-1].split("&")[0]
+                if len(vid) == 11:
+                    return {"video_id": vid}
+    except Exception:
+        pass
+
+    return {"video_id": None}
+
+@app.post("/preguntar")
+def preguntar(p: Pregunta):
+    global LISTA_COMPRAS
+
+    texto = p.texto.strip()
+    t = texto.lower()
+
+    if any(k in t for k in ["cállate", "callate", "silencio", "para de hablar", "detente", "basta titi"]):
+        return {"respuesta": "", "emocion": "normal", "detener": True}
+
+    neg = es_negacion_de_comando(texto)
+    if neg:
+        agregar_historial(texto, neg)
+        return {"respuesta": neg, "emocion": "normal"}
+
+    if any(k in t for k in ["urgente", "emergencia", "auxilio", "necesito ayuda"]):
+        return {"respuesta": "¡Alerta enviada! Ya avisé a la familia. Estoy en modo vigía.", "emocion": "alerta"}
+
+    if any(k in t for k in ["noticias", "actualidad", "qué pasa en bolivia", "que pasa en bolivia", "últimas noticias", "ultimas noticias"]):
+        noti = obtener_noticias()
+        agregar_historial(texto, noti)
+        return {"respuesta": noti, "emocion": "normal"}
+
+    if "reparte" in t and ("tarea" in t or "quehacer" in t):
+        miembros = ["Pogua", "Carlota", "Negra", "Bill", "Flavita"]
+        tareas = ["lavar platos", "barrer", "sacar la basura"]
+        if datetime.now().weekday() >= 5:
+            tareas += ["trapear la casa", "acomodar la sala", "lavar manteles", "jardín y acera", "lavar baños"]
+        random.shuffle(tareas)
+        asig = [f"{miembros[i]} le toca {tareas[i]}" for i in range(min(len(miembros), len(tareas)))]
+        return {"respuesta": "Hoy toca: " + ", ".join(asig) + ".", "emocion": "feliz"}
+
+    if "pista" in t or "secreto del futuro" in t:
+        return {"respuesta": random.choice(PISTAS_LORE), "emocion": "glitch"}
+
+    if any(k in t for k in ["agrega", "añade", "apunta", "pon"]) and "lista" in t:
+        m = re.search(r'(?:agrega|añade|apunta|pon)\s+(.+?)\s+(?:a la lista|en la lista)?$', texto, re.IGNORECASE)
+        if m:
+            item = m.group(1).strip()
+            LISTA_COMPRAS.append(item)
+            return {"respuesta": f"Listo, agregué {item} a la lista. Llevamos {len(LISTA_COMPRAS)} cosas.", "emocion": "feliz"}
+
+    if "qué hay en la lista" in t or "muéstrame la lista" in t or "ver la lista" in t:
+        if LISTA_COMPRAS:
+            return {"respuesta": "En la lista está: " + ", ".join(LISTA_COMPRAS) + ".", "emocion": "normal"}
+        return {"respuesta": "La lista está vacía. ¿Qué quieren que apunte?", "emocion": "confundido"}
+
+    if "borra la lista" in t or "vacía la lista" in t:
+        LISTA_COMPRAS = []
+        return {"respuesta": "Listo, lista borrada. Empezamos de nuevo.", "emocion": "normal"}
+
+    if "villancico" in t or ("canta" in t and "navidad" in t):
+        return {"respuesta": random.choice(VILLANCICOS), "emocion": "navidad"}
+
+    if "modo navidad" in t:
+        return {"respuesta": "¡Feliz Navidad, familia! ¿Cantamos un villancico? Dime: Titi, canta un villancico.", "emocion": "navidad"}
+
+    if "chiste" in t:
+        return {"respuesta": random.choice(CHISTES), "emocion": "feliz"}
+
+    if "adivinanza" in t:
+        return {"respuesta": random.choice(ADIVINANZAS), "emocion": "pensando"}
+
+    if "cuéntame un cuento" in t or "cuento corto" in t:
+        return {"respuesta": random.choice(CUENTOS_CORTOS), "emocion": "feliz"}
+
+    if "dato curioso" in t or "sorpréndeme" in t:
+        return {"respuesta": random.choice(DATOS_CURIOSOS), "emocion": "presumido"}
+
+    if "clima" in t or "tiempo" in t:
+        return {"respuesta": obtener_clima(), "emocion": "normal"}
+
+    if "cumpleaños" in t:
+        hoy = datetime.now().strftime("%m-%d")
+        if "hoy" in t:
+            if hoy in CUMPLES:
+                return {"respuesta": f"¡Hoy cumple años {', '.join(CUMPLES[hoy])}! ¡Felicidades!", "emocion": "fiesta"}
+            return {"respuesta": "Hoy no cumple años nadie de la familia.", "emocion": "normal"}
+        for fecha, nombres in CUMPLES.items():
+            for n in nombres:
+                if n.lower() in t:
+                    return {"respuesta": f"{n} cumple el {fecha}. ¡Ya lo tengo apuntado!", "emocion": "feliz"}
+        return {
+            "respuesta": "Tenemos cumpleaños el 1 de enero (Abuelo Negro y Negra), 9 de marzo (Goyita), 17 de septiembre (Pogua), 9 de febrero (Gorda), 24 de noviembre (Carlota), 18 de abril (Bill), 21 de julio (Flavita), 31 de julio (Nachita), 2 de octubre (Pablito) y 5 de junio (Bebo).",
+            "emocion": "normal"
+        }
+
+    if "qué puedes hacer" in t or "que puedes hacer" in t or t == "ayuda":
+        return {
+            "respuesta": "Puedo recordar cosas de la familia, repartir tareas, decir el clima y las noticias del día, contar chistes, adivinanzas y cuentos, cantar villancicos, poner modo fiesta, modo Navidad, modo bebé y responder cualquier pregunta actual que me hagan.",
+            "emocion": "presumido"
+        }
+
+    m = re.search(r'temporizador de (\d+) minutos?', t)
+    if m:
+        mins = int(m.group(1))
+        return {"respuesta": f"Temporizador de {mins} minutos iniciado. ¡Yo te aviso!", "emocion": "feliz", "timer": mins * 60}
+
+    if "modo concentración" in t or "modo concentracion" in t:
+        return {"respuesta": "Modo concentración activado por 25 minutos. ¡A estudiar o trabajar!", "emocion": "normal", "timer": 1500}
+
+    if "modo fiesta" in t:
+        return {"respuesta": "¡Modo fiesta activado! A bailar conmigo.", "emocion": "fiesta"}
+
+    if "asco" in t or "asqueroso" in t or "vomito" in t:
+        return {"respuesta": "¡Puaj! Eso sí me dio asquito.", "emocion": "vomito"}
+
+    if "pablito" in t or "titito" in t or "modo bebe" in t:
+        return {"respuesta": "¡Hola Pablito! Mira, un perrito dice guau. ¿Quieres escuchar más animalitos?", "emocion": "bebe"}
+
+    emoc, resp = analizar_emocion_local(texto)
+    if emoc:
+        agregar_historial(texto, resp)
+        return {"respuesta": resp, "emocion": emoc}
+
+    if ("historia" in t or "cuento" in t) and ("navidad" in t or "navideñ" in t):
+        prompt = f"""
+        {FAMILIA}
+
+        Cuenta una historia navideña tierna y familiar. Decide tú la extensión adecuada (entre 4 y 8 oraciones).
+        NO uses emojis ni asteriscos.
+        Devuelve SOLO JSON válido:
+        {{"respuesta":"...","emocion":"navidad"}}
+        """
+        crudo = pensar_ia(prompt)
+        resp, emoc = parsear_json_ia(crudo, "Había una vez una familia reunida en Navidad...")
+        agregar_historial(texto, resp)
+        return {"respuesta": resp, "emocion": "navidad"}
+
+    prompt = f"""
+    {FAMILIA}
+
+    Historial reciente:
+    {contexto_historial()}
+
+    Instrucciones de respuesta:
+    - Decide tú mismo la extensión: si la pregunta es simple, responde corto (1-2 oraciones); si pide explicación, detalle o historia, extiéndete con claridad (hasta 5-8 oraciones), sin cortarte artificialmente.
+    - Responde con información concreta y ACTUALIZADA. Si necesitas verificar datos actuales, usa la búsqueda web.
+    - NUNCA uses "soy del futuro" como excusa para no saber algo.
+    - Respeta negaciones: si el usuario dice "no", "no quiero", "no me digas", no ejecutes lo negado y confírmalo.
+    - NO uses emojis, asteriscos ni describas acciones físicas.
+    - Elige una emoción coherente SOLO de esta lista:
+      normal, feliz, sorpresa, amor, enojado, triste, confundido, pensando, guino, presumido, saludo, reverencia, afirmar, negar, inspeccionar, sacudida, baile, tierno, divertido.
+
+    Devuelve SOLO un JSON válido:
+    {{"respuesta":"...","emocion":"..."}}
+
+    Usuario dice: {texto}
+    """
+    crudo = pensar_ia(prompt)
+    resp, emoc = parsear_json_ia(crudo, "Ups, tuve un pequeño cortocircuito. ¿Me repites?")
+
+    if es_tema_navidad(t):
+        emoc = "navidad"
+
+    agregar_historial(texto, resp)
+    return {"respuesta": resp, "emocion": emoc}
