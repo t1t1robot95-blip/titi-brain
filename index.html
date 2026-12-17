@@ -19,7 +19,6 @@
             font-family: monospace;
         }
 
-        /* Avatar principal */
         #avatar {
             opacity: 0.25;
             transition: opacity 0.6s ease, width 0.45s ease, height 0.45s ease, transform 0.45s ease;
@@ -30,7 +29,6 @@
 
         #avatar.despierto { opacity: 1; }
 
-        /* Modo Mini: Titi en la esquina sobre la música/video */
         #avatar.mini {
             position: fixed;
             right: 18px;
@@ -44,7 +42,6 @@
             transform: none;
         }
 
-        /* Panel de Modo Siesta */
         #panel-siesta {
             position: absolute;
             top: 30px;
@@ -75,7 +72,6 @@
             letter-spacing: 0.5px;
         }
 
-        /* Botón táctil principal (pantalla completa) */
         #boton-hablar {
             position: absolute;
             top: 0; left: 0; width: 100%; height: 100%;
@@ -84,7 +80,6 @@
             z-index: 20;
         }
 
-        /* Botón sutil de silencio */
         #btn-silencio {
             position: absolute;
             top: 14px;
@@ -124,7 +119,6 @@
             padding: 0 12px;
         }
 
-        /* Nieve Navidad */
         #nieve {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             pointer-events: none; display: none; z-index: 3;
@@ -138,7 +132,6 @@
             100% { transform: translateY(100vh); opacity: 0.2; }
         }
 
-        /* Efectos sutiles Modo Navidad */
         #efectos-navidad {
             position: absolute; inset: 0;
             pointer-events: none; display: none; z-index: 4;
@@ -170,7 +163,6 @@
             100% { opacity: 0.85; transform: scale(1.15); }
         }
 
-        /* Luces de fondo Modo Fiesta */
         #efectos-fiesta {
             position: absolute; inset: 0;
             pointer-events: none; display: none; z-index: 4;
@@ -184,7 +176,6 @@
             100% { filter: hue-rotate(60deg) brightness(1.2); }
         }
 
-        /* Pantalla rota / Glitch sutil */
         #efectos-roto {
             position: absolute; inset: 0;
             pointer-events: none; display: none; z-index: 6;
@@ -208,7 +199,6 @@
             opacity: 0.35;
         }
 
-        /* Arcoíris vómito */
         #arcoiris {
             position: absolute; top: 62%; left: 50%; transform: translateX(-50%);
             width: 40px; height: 0; border-radius: 0 0 20px 20px; display: none; z-index: 5;
@@ -216,7 +206,6 @@
             transition: height 0.5s ease;
         }
 
-        /* Panel de Media (música / video) cuando Titi está mini */
         #panel-media {
             position: absolute;
             inset: 5% 8% 16% 8%;
@@ -237,18 +226,17 @@
 
         #media-titulo {
             font-size: 18px;
-            margin-bottom: 16px;
+            margin-bottom: 12px;
             letter-spacing: 1px;
             color: #D3E6F5;
         }
 
-        /* Visualizador CSS */
         #visualizador {
             display: flex;
             align-items: flex-end;
             gap: 7px;
-            height: 90px;
-            margin-bottom: 14px;
+            height: 80px;
+            margin-bottom: 10px;
         }
         .barra {
             width: 10px;
@@ -269,13 +257,28 @@
         .barra:nth-child(8) { animation-delay: 0.05s; }
         @keyframes onda {
             0% { height: 14px; }
-            100% { height: 78px; }
+            100% { height: 72px; }
         }
 
         #media-info {
             font-size: 13px;
-            opacity: 0.8;
+            opacity: 0.85;
             margin-bottom: 10px;
+            min-height: 18px;
+        }
+
+        #btn-play-audio {
+            display: none;
+            margin: 4px 0 8px 0;
+            background: #1F6E9A;
+            color: #FFFFFF;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 12px;
+            font-family: monospace;
+            font-size: 15px;
+            cursor: pointer;
+            z-index: 40;
         }
 
         #yt-frame {
@@ -288,7 +291,7 @@
         }
 
         #btn-cerrar-media {
-            margin-top: 10px;
+            margin-top: 8px;
             background: rgba(255,255,255,0.08);
             color: #D3E6F5;
             border: 1px solid rgba(124,155,179,0.35);
@@ -305,17 +308,8 @@
     <button id="btn-silencio" aria-label="Silenciar a Titi">⏹ silencio</button>
 
     <div id="nieve"></div>
-
-    <!-- Efectos navidad -->
-    <div id="efectos-navidad">
-        <div class="arbol-nav izq">🎄</div>
-        <div class="arbol-nav der">🎄</div>
-    </div>
-
-    <!-- Efectos fiesta -->
+    <div id="efectos-navidad"></div>
     <div id="efectos-fiesta"></div>
-
-    <!-- Efectos pantalla rota / glitch -->
     <div id="efectos-roto">
         <svg id="grietas-svg" viewBox="0 0 200 120" preserveAspectRatio="none">
             <polyline points="15,0 38,28 22,55 48,82 30,120" stroke="#9FB8CC" stroke-width="1.2" fill="none"/>
@@ -324,10 +318,8 @@
             <polyline points="152,34 120,48 104,75" stroke="#9FB8CC" stroke-width="0.9" fill="none"/>
         </svg>
     </div>
-
     <div id="arcoiris"></div>
 
-    <!-- Titi BoopFace -->
     <boop-face
         id="avatar"
         view="2d"
@@ -338,7 +330,6 @@
         wake-on="interaction">
     </boop-face>
 
-    <!-- Panel de música/video (con Titi en mini esquina) -->
     <div id="panel-media">
         <div id="media-titulo">Música</div>
         <div id="visualizador">
@@ -352,6 +343,7 @@
             <div class="barra"></div>
         </div>
         <div id="media-info"></div>
+        <button id="btn-play-audio">▶ Activar audio</button>
         <iframe id="yt-frame" allow="autoplay; encrypted-media" allowfullscreen></iframe>
         <button id="btn-cerrar-media">Cerrar música / modo normal</button>
     </div>
@@ -364,7 +356,6 @@
     <div id="estado-extra"></div>
     <div id="texto-ayuda">[ Toca la pantalla para hablar ]</div>
 
-    <!-- Audio oculto para streams musicales -->
     <audio id="audio-player" loop preload="none"></audio>
 
     <script type="module" src="https://cdn.jsdelivr.net/npm/boopface@0.10.3/boopface.js"></script>
@@ -389,6 +380,7 @@
         const panelMedia = document.getElementById('panel-media');
         const mediaTitulo = document.getElementById('media-titulo');
         const mediaInfo = document.getElementById('media-info');
+        const btnPlayAudio = document.getElementById('btn-play-audio');
         const ytFrame = document.getElementById('yt-frame');
         const btnCerrarMedia = document.getElementById('btn-cerrar-media');
         const audioPlayer = document.getElementById('audio-player');
@@ -400,11 +392,14 @@
         let despierto = false;
         let escuchando = false;
         let reconocimiento = null;
+        let recInterrupcion = null;
         let enExhibicion = false;
 
-        let modoActivo = null; // 'fiesta', 'navidad', 'bebe', 'glitch'
+        let modoActivo = null;
         let timerModo = null;
         let mediaActiva = false;
+        let textoActualTiti = "";
+        let audioDesbloqueado = false;
 
         const TIEMPO_CABEZADA_MS = 45000;
         const TIEMPO_DORMIR_MS = 60000;
@@ -413,7 +408,6 @@
 
         const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
 
-        // Streams HTTPS estables (sin claves)
         const STREAMS = {
             fiesta: "https://ice1.somafm.com/u80s-128-mp3",
             navidad: "https://ice1.somafm.com/xmasinfrisko-128-mp3",
@@ -491,9 +485,16 @@
             { nombre: 'beat', frase: 'latido' }
         ];
 
-        // ==========================================
-        // RELOJ Y CLIMA EN MODO SIESTA
-        // ==========================================
+        // Desbloquea el audio con el primer toque del usuario (política de Chrome)
+        function desbloquearAudio() {
+            if (audioDesbloqueado) return;
+            audioDesbloqueado = true;
+            try {
+                const silent = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=");
+                silent.play().catch(() => {});
+            } catch (e) {}
+        }
+
         function actualizarRelojSiesta() {
             const ahora = new Date();
             const hh = String(ahora.getHours()).padStart(2, '0');
@@ -535,17 +536,11 @@
         cargarClimaSiesta();
         setInterval(cargarClimaSiesta, 15 * 60 * 1000);
 
-        // ==========================================
-        // ANIMACIONES BOOPFACE
-        // ==========================================
         function jugarExpresion(nombre) {
             if (!avatar || typeof avatar.play !== 'function') return;
             try { avatar.play(nombre); } catch (e) { console.log("Animación no reconocida:", nombre); }
         }
 
-        // ==========================================
-        // EFECTOS Y MODOS SUTILES
-        // ==========================================
         function limpiarEfectosVisuales() {
             nieve.style.display = 'none';
             efectosNavidad.style.display = 'none';
@@ -572,10 +567,7 @@
         function crearLucesNavidad() {
             efectosNavidad.innerHTML = '<div class="arbol-nav izq">🎄</div><div class="arbol-nav der">🎄</div>';
             const colores = ['#FF4D4D', '#FFD166', '#66FF99', '#4DA6FF'];
-            const puntos = [
-                [8, 14], [20, 10], [82, 10], [92, 14],
-                [14, 78], [86, 78], [35, 12], [65, 12]
-            ];
+            const puntos = [[8,14],[20,10],[82,10],[92,14],[14,78],[86,78],[35,12],[65,12]];
             puntos.forEach((p, idx) => {
                 const luz = document.createElement('div');
                 luz.className = 'luz-nav';
@@ -594,9 +586,7 @@
             modoActivo = 'navidad';
             crearNieve();
             crearLucesNavidad();
-            if (conMusica) {
-                reproducirMedia('navidad');
-            }
+            if (conMusica) reproducirMedia('navidad');
             timerModo = setTimeout(() => {
                 if (modoActivo === 'navidad') restaurarModoNormal();
             }, duracionMs);
@@ -646,14 +636,27 @@
             detenerMedia();
             avatar.classList.remove('mini');
             document.body.classList.remove('con-media');
-            if (despierto && !enExhibicion) {
-                jugarExpresion('idle');
-            }
+            if (despierto && !enExhibicion) jugarExpresion('idle');
         }
 
         // ==========================================
-        // MEDIA / MÚSICA / VIDEO (MODO MINI ESQUINA)
+        // MEDIA / MÚSICA / VIDEO
         // ==========================================
+        function intentarReproducirAudio() {
+            const p = audioPlayer.play();
+            if (p && typeof p.catch === 'function') {
+                p.then(() => {
+                    panelMedia.classList.add('reproduciendo');
+                    btnPlayAudio.style.display = 'none';
+                    mediaInfo.innerText = 'Sonando... Titi sigue en la esquina.';
+                }).catch(() => {
+                    panelMedia.classList.remove('reproduciendo');
+                    btnPlayAudio.style.display = 'inline-block';
+                    mediaInfo.innerText = 'Chrome necesita un toque directo para reproducir audio.';
+                });
+            }
+        }
+
         function reproducirMedia(tipo = 'relax', urlCustom = null, tituloCustom = null) {
             mediaActiva = true;
             document.body.classList.add('con-media');
@@ -669,18 +672,14 @@
                 tipo === 'fiesta' ? '🎉 Modo fiesta' :
                 '🎵 Música'
             );
-            mediaInfo.innerText = 'Titi sigue aquí en la esquina. Toca la pantalla o «Cerrar» para volver.';
 
             const streamUrl = urlCustom || STREAMS[tipo] || STREAMS.relax;
             audioPlayer.src = streamUrl;
-            panelMedia.classList.add('reproduciendo');
 
-            const p = audioPlayer.play();
-            if (p && typeof p.catch === 'function') {
-                p.catch(() => {
-                    mediaInfo.innerText = 'Toca de nuevo para permitir el audio en el navegador.';
-                });
-            }
+            btnPlayAudio.style.display = 'inline-block';
+            mediaInfo.innerText = 'Pulsa «▶ Activar audio» o toca el panel para escuchar la música.';
+
+            intentarReproducirAudio();
         }
 
         function reproducirVideoYouTube(query) {
@@ -692,11 +691,11 @@
 
             detenerAudioSolo();
             panelMedia.classList.remove('reproduciendo');
+            btnPlayAudio.style.display = 'none';
 
             mediaTitulo.innerText = '📺 Video / YouTube';
             mediaInfo.innerText = `Buscando: ${query}`;
             ytFrame.style.display = 'block';
-            // Embed de búsqueda; si el navegador lo bloquea, se muestra el aviso
             ytFrame.src = `https://www.youtube-nocookie.com/embed?listType=search&list=${encodeURIComponent(query)}`;
         }
 
@@ -716,13 +715,11 @@
             ytFrame.style.display = 'none';
             panelMedia.classList.remove('activo');
             panelMedia.classList.remove('reproduciendo');
+            btnPlayAudio.style.display = 'none';
             avatar.classList.remove('mini');
             document.body.classList.remove('con-media');
         }
 
-        // ==========================================
-        // APLICAR EMOCIÓN
-        // ==========================================
         function aplicarEmocion(emocion) {
             const clave = (emocion || 'normal').toLowerCase();
             const expresion = MAPA_EMOCIONES[clave] || 'idle';
@@ -748,11 +745,12 @@
         }
 
         // ==========================================
-        // HABLAR Y CALLAR (INTERRUPCIÓN)
+        // HABLAR, CALLAR E INTERRUPCIÓN POR VOZ
         // ==========================================
         function detenerHabla() {
             const sintesis = window.speechSynthesis;
             if (sintesis) sintesis.cancel();
+            detenerReconocimientoInterrupcion();
             hablando = false;
             estadoExtra.innerText = '';
             if (despierto && !enExhibicion) {
@@ -761,8 +759,56 @@
             }
         }
 
+        function iniciarReconocimientoInterrupcion() {
+            const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!Reconocimiento) return;
+
+            detenerReconocimientoInterrupcion();
+
+            recInterrupcion = new Reconocimiento();
+            recInterrupcion.lang = 'es-ES';
+            recInterrupcion.continuous = true;
+            recInterrupcion.interimResults = true;
+
+            recInterrupcion.onresult = (event) => {
+                if (!hablando) return;
+                let ultimo = "";
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    ultimo += event.results[i][0].transcript + " ";
+                }
+                const t = ultimo.toLowerCase().trim();
+                const propias = (textoActualTiti || "").toLowerCase();
+
+                // Evitar autodisparo si está escuchando su propia voz
+                if (t.length > 1 && propias.includes(t.slice(0, Math.min(t.length, 15)))) {
+                    return;
+                }
+
+                if (/(cállate|callate|silencio|para( de hablar)?|detente|basta|stop|corta|quieto)/.test(t)) {
+                    detenerHabla();
+                }
+            };
+
+            recInterrupcion.onerror = () => {};
+            recInterrupcion.onend = () => {
+                if (hablando) {
+                    try { recInterrupcion.start(); } catch (e) {}
+                }
+            };
+
+            try { recInterrupcion.start(); } catch (e) {}
+        }
+
+        function detenerReconocimientoInterrupcion() {
+            if (recInterrupcion) {
+                try { recInterrupcion.stop(); } catch (e) {}
+                recInterrupcion = null;
+            }
+        }
+
         function hablar(texto, emocionMantenida = null) {
             hablando = true;
+            textoActualTiti = texto;
             cancelarTemporizadoresDormir();
             detenerMicrofono();
 
@@ -774,15 +820,20 @@
             const voz = voces.find(v => v.lang.includes('es') && (v.name.includes('Pablo') || v.name.includes('Raul') || v.name.includes('Jorge') || v.name.includes('Male')));
             if (voz) utterance.voice = voz;
 
-            // Ajuste sutil robot (sin sonidos extra)
             utterance.lang = 'es-ES';
             utterance.pitch = 1.45;
             utterance.rate = 1.0;
 
             if (emocionMantenida) aplicarEmocion(emocionMantenida);
 
+            // Activamos escucha de interrupción mientras habla
+            iniciarReconocimientoInterrupcion();
+
             utterance.onend = () => {
                 hablando = false;
+                textoActualTiti = "";
+                detenerReconocimientoInterrupcion();
+
                 if (enExhibicion) return;
 
                 if (despierto && !mediaActiva && !modoActivo) {
@@ -797,9 +848,6 @@
             sintesis.speak(utterance);
         }
 
-        // ==========================================
-        // MICRÓFONO Y COMANDOS LOCALES
-        // ==========================================
         function detenerMicrofono() {
             if (reconocimiento) {
                 try { reconocimiento.stop(); } catch(e) {}
@@ -905,7 +953,7 @@
         }
 
         function iniciarMicrofono() {
-            if (enExhibicion) return;
+            if (enExhibicion || hablando) return;
 
             const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!Reconocimiento) {
@@ -931,7 +979,6 @@
                 estadoExtra.innerText = "Tú: " + texto;
                 cancelarTemporizadoresDormir();
 
-                // 1. Comandos locales de interrupción / modos / música
                 if (/(cállate|callate|silencio|para de hablar|detente|basta titi|para titi)/.test(t)) {
                     detenerHabla();
                     return;
@@ -1030,13 +1077,11 @@
             }
         }
 
-        // ==========================================
-        // EVENTOS TÁCTILES Y BOTONES
-        // ==========================================
         boton.addEventListener('click', () => {
+            desbloquearAudio();
+
             if (enExhibicion) return;
 
-            // Si está hablando, un toque lo calla al instante
             if (hablando) {
                 detenerHabla();
                 return;
@@ -1057,12 +1102,24 @@
             detenerHabla();
         });
 
+        btnPlayAudio.addEventListener('click', (e) => {
+            e.stopPropagation();
+            desbloquearAudio();
+            intentarReproducirAudio();
+        });
+
+        panelMedia.addEventListener('click', (e) => {
+            if (e.target === panelMedia || e.target.id === 'visualizador' || e.target.classList.contains('barra')) {
+                desbloquearAudio();
+                intentarReproducirAudio();
+            }
+        });
+
         btnCerrarMedia.addEventListener('click', (e) => {
             e.stopPropagation();
             restaurarModoNormal();
         });
 
-        // Inicio dormido
         aplicarEmocion('dormido');
     </script>
 </body>
