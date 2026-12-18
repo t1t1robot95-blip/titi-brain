@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
 import os, json, random, re, urllib.request
+from urllib.parse import quote_plus
 from datetime import datetime
 from google import genai
 from groq import Groq
@@ -375,6 +376,55 @@ def get_sw():
 @app.get("/icono.png")
 def get_icon():
     return FileResponse("icono.png", media_type="image/png")
+
+@app.get("/youtube")
+def buscar_youtube(q: str = "música fiesta"):
+    query = quote_plus(q)
+
+    # 1) Piped API (varias instancias)
+    piped_instances = [
+        "https://pipedapi.kavin.rocks",
+        "https://pipedapi.adminforge.de",
+        "https://pipedapi.reallyaweso.me",
+        "https://pipedapi.darkness.services"
+    ]
+    for base in piped_instances:
+        try:
+            url = f"{base}/search?q={query}&filter=videos"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            for item in data.get("items", []):
+                u = item.get("url", "")
+                if "v=" in u:
+                    vid = u.split("v=")[-1].split("&")[0]
+                    if len(vid) == 11:
+                        return {"video_id": vid}
+        except Exception:
+            continue
+
+    # 2) Invidious API (varias instancias)
+    invidious_instances = [
+        "https://inv.nadeko.net",
+        "https://invidious.nerdvpn.de",
+        "https://yewtu.be",
+        "https://invidious.f5.si"
+    ]
+    for base in invidious_instances:
+        try:
+            url = f"{base}/api/v1/search?q={query}&type=video"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            if isinstance(data, list):
+                for item in data:
+                    vid = item.get("videoId")
+                    if vid and len(vid) == 11:
+                        return {"video_id": vid}
+        except Exception:
+            continue
+
+    return {"video_id": None}
 
 @app.post("/preguntar")
 def preguntar(p: Pregunta):
