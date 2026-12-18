@@ -364,7 +364,6 @@ def es_negacion_de_comando(texto):
 
 def extraer_consulta(texto, palabras_quitar):
     t = texto.lower()
-    # quitar saludos/muletillas
     t = re.sub(r'^\s*(oye\s+)?titi[,:]?\s*', '', t)
     t = re.sub(r'\bpor favor\b', '', t)
     t = re.sub(r'\bgracias\b', '', t)
@@ -433,6 +432,53 @@ def get_sw():
 def get_icon():
     return FileResponse("icono.png", media_type="image/png")
 
+@app.get("/youtube")
+def buscar_youtube(q: str = "música fiesta"):
+    query = quote_plus(q)
+
+    piped_instances = [
+        "https://pipedapi.kavin.rocks",
+        "https://pipedapi.adminforge.de",
+        "https://pipedapi.reallyaweso.me",
+        "https://pipedapi.darkness.services"
+    ]
+    for base in piped_instances:
+        try:
+            url = f"{base}/search?q={query}&filter=videos"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            for item in data.get("items", []):
+                u = item.get("url", "")
+                if "v=" in u:
+                    vid = u.split("v=")[-1].split("&")[0]
+                    if len(vid) == 11:
+                        return {"video_id": vid}
+        except Exception:
+            continue
+
+    invidious_instances = [
+        "https://inv.nadeko.net",
+        "https://invidious.nerdvpn.de",
+        "https://yewtu.be",
+        "https://invidious.f5.si"
+    ]
+    for base in invidious_instances:
+        try:
+            url = f"{base}/api/v1/search?q={query}&type=video"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            if isinstance(data, list):
+                for item in data:
+                    vid = item.get("videoId")
+                    if vid and len(vid) == 11:
+                        return {"video_id": vid}
+        except Exception:
+            continue
+
+    return {"video_id": None}
+
 @app.post("/preguntar")
 def preguntar(p: Pregunta):
     global LISTA_COMPRAS
@@ -456,11 +502,9 @@ def preguntar(p: Pregunta):
         agregar_historial(texto, noti)
         return {"respuesta": noti, "emocion": "normal"}
 
-    # COMANDOS DE MEDIA (abrir app nativa)
     media = detectar_comando_media(texto)
     if media:
         accion, query = media
-
         if accion == "abrir_video":
             agregar_historial(texto, f"Abro video de {query}")
             return {
@@ -469,7 +513,6 @@ def preguntar(p: Pregunta):
                 "accion": "abrir_video",
                 "query": query
             }
-
         if accion == "abrir_audio":
             emocion = "navidad" if "villancico" in query.lower() else "feliz"
             if "fiesta" in query.lower():
