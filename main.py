@@ -2,12 +2,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
-import os, json, random, re, urllib.request, base64
+import os, json, random, re, urllib.request
 from datetime import datetime, timedelta, timezone, date
 from google import genai
 from groq import Groq
-import firebase_admin
-from firebase_admin import credentials, db
 
 try:
     from google.genai import types
@@ -21,43 +19,57 @@ except Exception:
     ZONA_BO = timezone(timedelta(hours=-4))
 
 # ==========================================
-# CONEXIÓN A FIREBASE (BASE64 PRIORITARIO)
+# FIREBASE POR URL DIRECTA (REST API)
 # ==========================================
-firebase_listo = False
-firebase_error = ""
+DB_URL = "https://titi-memoria-default-rtdb.firebaseio.com"
 
-try:
-    b64 = os.environ.get("FIREBASE_CREDENTIALS_B64", "")
-    raw_json = os.environ.get("FIREBASE_CREDENTIALS", "")
+def fb_get(path):
+    try:
+        url = f"{DB_URL}/{path}.json"
+        req = urllib.request.Request(url, headers={"User-Agent": "TitiBot/1.0"})
+        with urllib.request.urlopen(req, timeout=6) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception as e:
+        print("FB GET error:", path, e)
+        return None
 
-    if not firebase_admin._apps:
-        if b64:
-            decoded = base64.b64decode(b64).decode("utf-8")
-            cred_dict = json.loads(decoded)
-            cred = credentials.Certificate(cred_dict)
-            firebase_admin.initialize_app(cred, {
-                "databaseURL": "https://titi-memoria-default-rtdb.firebaseio.com/"
-            })
-            firebase_listo = True
-            print("✅ Firebase conectado (Base64)")
-        elif raw_json:
-            raw_json_limpio = raw_json.replace("\r\n", "\\n").replace("\n", "\\n")
-            cred_dict = json.loads(raw_json_limpio)
-            cred = credentials.Certificate(cred_dict)
-            firebase_admin.initialize_app(cred, {
-                "databaseURL": "https://titi-memoria-default-rtdb.firebaseio.com/"
-            })
-            firebase_listo = True
-            print("✅ Firebase conectado (JSON limpio)")
-        else:
-            firebase_error = "No hay FIREBASE_CREDENTIALS_B64 ni FIREBASE_CREDENTIALS en Render"
-            print("⚠️", firebase_error)
-    else:
-        firebase_listo = True
-        print("✅ Firebase ya estaba conectado")
-except Exception as e:
-    firebase_error = str(e)
-    print("❌ Error conectando Firebase:", firebase_error)
+def fb_put(path, data):
+    try:
+        url = f"{DB_URL}/{path}.json"
+        payload = json.dumps(data).encode("utf-8")
+        req = urllib.request.Request(
+            url, data=payload, method="PUT",
+            headers={"Content-Type": "application/json", "User-Agent": "TitiBot/1.0"}
+        )
+        with urllib.request.urlopen(req, timeout=6) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception as e:
+        print("FB PUT error:", path, e)
+        return None
+
+def fb_post(path, data):
+    try:
+        url = f"{DB_URL}/{path}.json"
+        payload = json.dumps(data).encode("utf-8")
+        req = urllib.request.Request(
+            url, data=payload, method="POST",
+            headers={"Content-Type": "application/json", "User-Agent": "TitiBot/1.0"}
+        )
+        with urllib.request.urlopen(req, timeout=6) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception as e:
+        print("FB POST error:", path, e)
+        return None
+
+def fb_delete(path):
+    try:
+        url = f"{DB_URL}/{path}.json"
+        req = urllib.request.Request(url, method="DELETE", headers={"User-Agent": "TitiBot/1.0"})
+        with urllib.request.urlopen(req, timeout=6) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception as e:
+        print("FB DELETE error:", path, e)
+        return None
 
 app = FastAPI()
 app.add_middleware(
@@ -143,6 +155,19 @@ ESTILO DE RESPUESTA:
 LISTA_COMPRAS = []
 HISTORIAL_CHAT = []
 
+CUMPLES = {
+    "01-01": ["Abuelo Negro", "Negra"],
+    "09-03": ["Abuela Goyita"],
+    "17-09": ["Pogua"],
+    "09-02": ["Gorda"],
+    "24-11": ["Carlota"],
+    "18-04": ["Bill"],
+    "21-07": ["Flavita"],
+    "31-07": ["Nachita"],
+    "02-10": ["Pablito"],
+    "05-06": ["Bebo"],
+}
+
 class Pregunta(BaseModel):
     texto: str
 
@@ -152,32 +177,25 @@ def limpiar_texto(texto):
     return texto.strip()
 
 def leer_historial_firebase():
-    if not firebase_listo:
+    datos = fb_get("historial")
+    if not datos:
         return []
     try:
-        ref = db.reference("historial")
-        datos = ref.get() or {}
         if isinstance(datos, dict):
             items = list(datos.values())
             items.sort(key=lambda x: x.get("fecha", "") if isinstance(x, dict) else "")
             return items[-12:]
-        return []
     except Exception:
-        return []
+        pass
+    return []
 
 def guardar_historial_firebase(usuario, titi):
-    if not firebase_listo:
-        return
-    try:
-        ref = db.reference("historial")
-        ref.push({"usuario": usuario, "titi": titi, "fecha": ahora_bo().isoformat()})
-        todos = ref.get() or {}
-        if isinstance(todos, dict) and len(todos) > 30:
-            claves = list(todos.keys())
-            for k in claves[:-30]:
-                ref.child(k).delete()
-    except Exception as e:
-        print("Error guardando historial:", e)
+    fb_post("historial", {"usuario": usuario, "titi": titi, "fecha": ahora_bo().isoformat()})
+    todos = fb_get("historial") or {}
+    if isinstance(todos, dict) and len(todos) > 30:
+        claves = list(todos.keys())
+        for k in claves[:-30]:
+            fb_delete(f"historial/{k}")
 
 def agregar_historial(usuario, titi):
     global HISTORIAL_CHAT
@@ -204,14 +222,10 @@ def contexto_historial():
     return "Sin historial previo."
 
 def leer_familia():
-    if not firebase_listo:
-        return {}
-    try:
-        ref = db.reference("familia")
-        return ref.get() or {}
-    except Exception as e:
-        print("Error leyendo familia:", e)
-        return {}
+    datos = fb_get("familia")
+    if isinstance(datos, dict):
+        return datos
+    return {}
 
 def calcular_dias_hasta_cumple(cumple_md):
     try:
@@ -369,23 +383,20 @@ def get_icon():
 
 @app.get("/debug_firebase")
 def debug_firebase():
-    info = {
-        "firebase_listo": firebase_listo,
-        "firebase_error": firebase_error,
-        "tiene_b64": bool(os.environ.get("FIREBASE_CREDENTIALS_B64", "")),
-        "tiene_json": bool(os.environ.get("FIREBASE_CREDENTIALS", "")),
-        "apps_inicializadas": list(firebase_admin._apps.keys()) if hasattr(firebase_admin, "_apps") else []
+    fam = fb_get("familia")
+    return {
+        "db_url": DB_URL,
+        "conexion_ok": fam is not None,
+        "miembros_en_db": len(fam) if isinstance(fam, dict) else 0,
+        "tipo_respuesta": str(type(fam))
     }
-    if firebase_listo:
-        try:
-            ref = db.reference("familia")
-            datos = ref.get()
-            info["lectura_familia_ok"] = True
-            info["miembros_en_db"] = len(datos) if datos else 0
-        except Exception as e:
-            info["lectura_familia_ok"] = False
-            info["error_lectura"] = str(e)
-    return info
+
+@app.get("/init_familia")
+def init_familia():
+    res = fb_put("familia", FAMILIA_COMPLETA)
+    if res is not None:
+        return {"ok": True, "mensaje": f"Se cargaron {len(FAMILIA_COMPLETA)} miembros en Firebase"}
+    return {"ok": False, "error": "No se pudo escribir en Firebase. Revisa las reglas ('.read': true, '.write': true)."}
 
 @app.post("/preguntar")
 def preguntar(p: Pregunta):
@@ -431,7 +442,7 @@ def preguntar(p: Pregunta):
         asig = [f"{miembros[i]} le toca {tareas[i]}" for i in range(min(len(miembros), len(tareas)))]
         return {"respuesta": "Hoy toca: " + ", ".join(asig) + ".", "emocion": "feliz"}
 
-    # 2. Lista de compras (acción local)
+    # 2. Lista de compras
     if any(k in t for k in ["agrega", "añade", "apunta", "pon"]) and "lista" in t:
         m = re.search(r'(?:agrega|añade|apunta|pon)\s+(.+?)\s+(?:a la lista|en la lista)?$', texto, re.IGNORECASE)
         if m:
@@ -473,9 +484,7 @@ def preguntar(p: Pregunta):
     if "pista" in t or "secreto del futuro" in t:
         return {"respuesta": "A veces sueño con un taller lleno de herramientas... y alguien que ríe como ustedes.", "emocion": "glitch"}
 
-    # ==========================================
-    # 5. TODO LO DEMÁS: PIENSA LA IA CON CONTEXTO REAL
-    # ==========================================
+    # 5. TODO LO DEMÁS: LA IA PIENSA CON CONTEXTO REAL
     familia_fb = leer_familia()
     familia_texto = formatear_familia_para_prompt(familia_fb)
 
@@ -514,9 +523,6 @@ def preguntar(p: Pregunta):
     agregar_historial(texto, resp)
     return {"respuesta": resp, "emocion": emoc}
 
-# ==========================================
-# DATOS DE LA FAMILIA PARA CARGAR A FIREBASE
-# ==========================================
 FAMILIA_COMPLETA = {
     "abuelo_negro": {
         "nombre": "Carlos", "apodo": "Negro", "rol": "Abuelo",
@@ -596,14 +602,3 @@ FAMILIA_COMPLETA = {
         "tono": "deportivo, directo"
     }
 }
-
-@app.get("/init_familia")
-def init_familia():
-    if not firebase_listo:
-        return {"ok": False, "error": "Firebase no está conectado", "detalle": firebase_error}
-    try:
-        ref = db.reference("familia")
-        ref.set(FAMILIA_COMPLETA)
-        return {"ok": True, "mensaje": f"Se cargaron {len(FAMILIA_COMPLETA)} miembros en Firebase"}
-    except Exception as e:
-        return {"ok": False, "error": str(e)}
