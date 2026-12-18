@@ -29,20 +29,6 @@
 
         #avatar.despierto { opacity: 1; }
 
-        #avatar.mini {
-            position: fixed;
-            right: 18px;
-            bottom: 18px;
-            width: 110px;
-            height: 110px;
-            max-width: 110px;
-            max-height: 110px;
-            opacity: 1;
-            z-index: 45;
-            transform: none;
-            pointer-events: none;
-        }
-
         #panel-siesta {
             position: absolute;
             top: 18px;
@@ -58,8 +44,7 @@
             transition: opacity 0.6s ease;
         }
 
-        #avatar.despierto ~ #panel-siesta,
-        body.con-accion #panel-siesta { opacity: 0; }
+        #avatar.despierto ~ #panel-siesta { opacity: 0; }
 
         #reloj-siesta {
             font-size: 30px;
@@ -88,10 +73,6 @@
             background: transparent;
             border: none;
             z-index: 15;
-        }
-        body.con-accion #boton-hablar {
-            pointer-events: none;
-            z-index: 1;
         }
 
         #btn-silencio {
@@ -228,95 +209,6 @@
             background: linear-gradient(to bottom, #ff0000, #ff9900, #ffff00, #00ff00, #0099ff, #6600ff, #ff00cc);
             transition: height 0.5s ease;
         }
-
-        #panel-accion {
-            position: absolute;
-            inset: 12% 10% 16% 10%;
-            display: none;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            background: rgba(7, 19, 31, 0.94);
-            border: 1px solid rgba(124, 155, 179, 0.4);
-            border-radius: 24px;
-            z-index: 60;
-            padding: 24px;
-            box-sizing: border-box;
-            text-align: center;
-            color: #A9C7D9;
-        }
-        #panel-accion.activo { display: flex; }
-
-        #accion-titulo {
-            font-size: 22px;
-            color: #D3E6F5;
-            margin-bottom: 10px;
-            letter-spacing: 1px;
-        }
-
-        #accion-info {
-            font-size: 14px;
-            opacity: 0.9;
-            margin-bottom: 18px;
-            max-width: 90%;
-        }
-
-       btnAbrirApp.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (!accionPendiente) return;
-
-    const { tipo, query, videoId } = accionPendiente;
-
-    if (tipo === 'abrir_audio') {
-        if (videoId) {
-            // Intent específico para NewPipe con formato vnd.youtube:VIDEO_ID
-            const intentUrl = `intent://vnd.youtube:${videoId}#Intent;package=org.schabi.newpipe;end`;
-            ejecutarIntent(intentUrl);
-        } else {
-            // Respaldo: búsqueda por texto
-            const q = encodeURIComponent(query);
-            const intentUrl = `intent:#Intent;package=org.schabi.newpipe;action=android.intent.action.SEND;type=text/plain;S.android.intent.extra.TEXT=${q};end`;
-            ejecutarIntent(intentUrl);
-        }
-    } else {
-        if (videoId) {
-            // Intent para YouTube con reproducción automática
-            const intentUrl = `vnd.youtube://watch?v=${videoId}`;
-            ejecutarIntent(intentUrl);
-        } else {
-            const q = encodeURIComponent(query);
-            const intentUrl = `intent://www.youtube.com/results?search_query=${q}#Intent;scheme=https;package=com.google.android.youtube;end`;
-            ejecutarIntent(intentUrl);
-        }
-    }
-});
-        }
-
-        #btn-abrir-fallback {
-            background: rgba(255,255,255,0.1);
-            color: #D3E6F5;
-            border: 1px solid rgba(124,155,179,0.45);
-            padding: 11px 20px;
-            border-radius: 12px;
-            font-family: monospace;
-            font-size: 14px;
-            cursor: pointer;
-            margin-bottom: 12px;
-            z-index: 70;
-            display: none;
-        }
-
-        #btn-cerrar-accion {
-            background: rgba(255,255,255,0.08);
-            color: #9EC0D8;
-            border: 1px solid rgba(124,155,179,0.35);
-            padding: 10px 18px;
-            border-radius: 10px;
-            font-family: monospace;
-            font-size: 14px;
-            cursor: pointer;
-            z-index: 70;
-        }
     </style>
 </head>
 <body>
@@ -346,14 +238,6 @@
         wake-on="interaction">
     </boop-face>
 
-    <div id="panel-accion">
-        <div id="accion-titulo">Abrir app</div>
-        <div id="accion-info"></div>
-        <button id="btn-abrir-app">▶ Abrir</button>
-        <button id="btn-abrir-fallback">Abrir en navegador / YouTube</button>
-        <button id="btn-cerrar-accion">Cancelar / Volver a Titi</button>
-    </div>
-
     <div id="panel-siesta">
         <div id="reloj-siesta">--:--</div>
         <div id="fecha-siesta">-- --- ----</div>
@@ -382,13 +266,6 @@
         const efectosFiesta = document.getElementById('efectos-fiesta');
         const efectosRoto = document.getElementById('efectos-roto');
 
-        const panelAccion = document.getElementById('panel-accion');
-        const accionTitulo = document.getElementById('accion-titulo');
-        const accionInfo = document.getElementById('accion-info');
-        const btnAbrirApp = document.getElementById('btn-abrir-app');
-        const btnAbrirFallback = document.getElementById('btn-abrir-fallback');
-        const btnCerrarAccion = document.getElementById('btn-cerrar-accion');
-
         const relojSiesta = document.getElementById('reloj-siesta');
         const fechaSiesta = document.getElementById('fecha-siesta');
         const climaSiesta = document.getElementById('clima-siesta');
@@ -402,17 +279,16 @@
         let modoActivo = null;
         let timerModo = null;
 
-        let accionPendiente = null;
-        let panelAccionActivo = false;
-
         const TIEMPO_CABEZADA_MS = 45000;
         const TIEMPO_DORMIR_MS = 60000;
         let timerCabezada = null;
         let timerDormir = null;
 
         const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
-        const URL_YOUTUBE = "https://titi-brain.onrender.com/youtube?q=";
 
+        // ==========================================
+        // RELOJ, FECHA Y CLIMA EN MODO SIESTA
+        // ==========================================
         function actualizarRelojSiesta() {
             const ahora = new Date();
             const hh = String(ahora.getHours()).padStart(2, '0');
@@ -458,6 +334,9 @@
         cargarClimaSiesta();
         setInterval(cargarClimaSiesta, 15 * 60 * 1000);
 
+        // ==========================================
+        // BOOPFACE / EMOCIONES
+        // ==========================================
         function jugarExpresion(nombre) {
             if (!avatar || typeof avatar.play !== 'function') return;
             try { avatar.play(nombre); } catch (e) {}
@@ -534,6 +413,9 @@
             { nombre: 'beat', frase: 'latido' }
         ];
 
+        // ==========================================
+        // EFECTOS VISUALES
+        // ==========================================
         function limpiarEfectosVisuales() {
             nieve.style.display = 'none';
             efectosNavidad.style.display = 'none';
@@ -583,7 +465,7 @@
                 if (modoActivo === 'navidad-visual') {
                     limpiarEfectosVisuales();
                     modoActivo = null;
-                    if (despierto && !panelAccionActivo) jugarExpresion('idle');
+                    if (despierto) jugarExpresion('idle');
                 }
             }, duracionMs);
         }
@@ -597,7 +479,7 @@
                 if (modoActivo === 'fiesta-visual') {
                     limpiarEfectosVisuales();
                     modoActivo = null;
-                    if (despierto && !panelAccionActivo) jugarExpresion('idle');
+                    if (despierto) jugarExpresion('idle');
                 }
             }, duracionMs);
         }
@@ -610,7 +492,7 @@
                 if (modoActivo === 'bebe-visual') {
                     limpiarEfectosVisuales();
                     modoActivo = null;
-                    if (despierto && !panelAccionActivo) jugarExpresion('idle');
+                    if (despierto) jugarExpresion('idle');
                 }
             }, duracionMs);
         }
@@ -624,7 +506,7 @@
                 if (modoActivo === 'glitch-visual') {
                     limpiarEfectosVisuales();
                     modoActivo = null;
-                    if (despierto && !panelAccionActivo) jugarExpresion('idle');
+                    if (despierto) jugarExpresion('idle');
                 }
             }, duracionMs);
         }
@@ -640,7 +522,6 @@
             cancelarTimerModo();
             modoActivo = null;
             limpiarEfectosVisuales();
-            cerrarPanelAccion();
             if (despierto && !enExhibicion) {
                 jugarExpresion('idle');
                 programarDormirPorInactividad();
@@ -671,103 +552,9 @@
             }
         }
 
-        function mostrarPanelAccion(tipo, query, videoId = null) {
-            panelAccionActivo = true;
-            accionPendiente = { tipo, query, videoId };
-
-            document.body.classList.add('con-accion');
-            panelAccion.classList.add('activo');
-            avatar.classList.add('mini');
-            avatar.classList.add('despierto');
-
-            if (tipo === 'abrir_audio') {
-                accionTitulo.innerText = '🎵 Abrir música (solo audio)';
-                accionInfo.innerText = `Búsqueda: "${query}".\nSe abrirá NewPipe (o la app compatible).`;
-                btnAbrirApp.innerText = '▶ Abrir música en NewPipe';
-                btnAbrirFallback.style.display = 'inline-block';
-                btnAbrirFallback.innerText = 'Abrir búsqueda en YouTube';
-            } else {
-                accionTitulo.innerText = '📺 Abrir video en YouTube';
-                accionInfo.innerText = `Búsqueda: "${query}".`;
-                btnAbrirApp.innerText = '▶ Abrir en YouTube';
-                btnAbrirFallback.style.display = 'none';
-            }
-        }
-
-        function cerrarPanelAccion() {
-            panelAccionActivo = false;
-            accionPendiente = null;
-            panelAccion.classList.remove('activo');
-            document.body.classList.remove('con-accion');
-            avatar.classList.remove('mini');
-        }
-
-        function ejecutarIntent(url) {
-            try {
-                window.location.href = url;
-            } catch (e) {
-                console.log(e);
-            }
-        }
-
-        btnAbrirApp.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (!accionPendiente) return;
-
-            const { tipo, query, videoId } = accionPendiente;
-
-            if (tipo === 'abrir_audio') {
-                // Intent para abrir NewPipe con el videoId exacto
-                if (videoId) {
-                    const intentUrl = `intent://watch?v=${videoId}#Intent;scheme=vnd.youtube;package=org.schabi.newpipe;end`;
-                    ejecutarIntent(intentUrl);
-                } else {
-                    // Si no hay videoId, usar búsqueda
-                    const q = encodeURIComponent(query);
-                    const intentUrl = `intent:#Intent;package=org.schabi.newpipe;action=android.intent.action.SEND;type=text/plain;S.android.intent.extra.TEXT=${q};end`;
-                    ejecutarIntent(intentUrl);
-                }
-            } else {
-                // Intent para abrir YouTube con el videoId exacto
-                if (videoId) {
-                    const intentUrl = `intent://www.youtube.com/watch?v=${videoId}#Intent;scheme=https;package=com.google.android.youtube;end`;
-                    ejecutarIntent(intentUrl);
-                } else {
-                    const q = encodeURIComponent(query);
-                    const intentUrl = `intent://www.youtube.com/results?search_query=${q}#Intent;scheme=https;package=com.google.android.youtube;end`;
-                    ejecutarIntent(intentUrl);
-                }
-            }
-        });
-
-        btnAbrirFallback.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (!accionPendiente) return;
-            const q = encodeURIComponent(accionPendiente.query);
-            window.location.href = `https://www.youtube.com/results?search_query=${q}`;
-        });
-
-        btnCerrarAccion.addEventListener('click', (e) => {
-            e.stopPropagation();
-            cerrarPanelAccion();
-            if (despierto && !enExhibicion) {
-                jugarExpresion('idle');
-                programarDormirPorInactividad();
-            }
-        });
-
-        document.addEventListener('visibilitychange', () => {
-            if (!document.hidden && panelAccionActivo) {
-                setTimeout(() => {
-                    cerrarPanelAccion();
-                    if (despierto) {
-                        jugarExpresion('idle');
-                        programarDormirPorInactividad();
-                    }
-                }, 400);
-            }
-        });
-
+        // ==========================================
+        // HABLAR
+        // ==========================================
         function detenerHabla() {
             const sintesis = window.speechSynthesis;
             if (sintesis) sintesis.cancel();
@@ -779,7 +566,7 @@
             }
         }
 
-        function hablar(texto, emocionMantenida = null, alTerminar = null) {
+        function hablar(texto, emocionMantenida = null) {
             hablando = true;
             cancelarTemporizadoresDormir();
             detenerMicrofono();
@@ -804,19 +591,11 @@
                 yaTermino = true;
                 hablando = false;
 
-                if (enExhibicion) {
-                    if (alTerminar) alTerminar();
-                    return;
-                }
+                if (enExhibicion) return;
 
-                if (alTerminar) {
-                    alTerminar();
-                    return;
-                }
-
-                if (despierto && !panelAccionActivo) {
+                if (despierto) {
                     setTimeout(() => {
-                        if (despierto && !hablando && !enExhibicion && !panelAccionActivo) iniciarMicrofono();
+                        if (despierto && !hablando && !enExhibicion) iniciarMicrofono();
                     }, 500);
                 }
 
@@ -830,6 +609,9 @@
             sintesis.speak(utterance);
         }
 
+        // ==========================================
+        // MICRÓFONO Y COMANDOS
+        // ==========================================
         function detenerMicrofono() {
             if (reconocimiento) {
                 try { reconocimiento.stop(); } catch(e) {}
@@ -844,16 +626,16 @@
 
         function programarDormirPorInactividad() {
             cancelarTemporizadoresDormir();
-            if (!despierto || hablando || enExhibicion || panelAccionActivo || modoActivo) return;
+            if (!despierto || hablando || enExhibicion || modoActivo) return;
 
             timerCabezada = setTimeout(() => {
-                if (despierto && !hablando && !enExhibicion && !panelAccionActivo && !modoActivo) {
+                if (despierto && !hablando && !enExhibicion && !modoActivo) {
                     jugarExpresion('doze');
                 }
             }, TIEMPO_CABEZADA_MS);
 
             timerDormir = setTimeout(() => {
-                if (despierto && !hablando && !enExhibicion && !panelAccionActivo && !modoActivo) {
+                if (despierto && !hablando && !enExhibicion && !modoActivo) {
                     detenerMicrofono();
                     dormir();
                 }
@@ -870,14 +652,14 @@
 
             setTimeout(() => {
                 if (!enExhibicion) {
-                    if (!modoActivo && !panelAccionActivo) aplicarEmocion('normal');
+                    if (!modoActivo) aplicarEmocion('normal');
                     programarDormirPorInactividad();
                 }
             }, 600);
         }
 
         function dormir() {
-            if (enExhibicion || panelAccionActivo || modoActivo) return;
+            if (enExhibicion || modoActivo) return;
             despierto = false;
             detenerMicrofono();
             cancelarTemporizadoresDormir();
@@ -935,7 +717,7 @@
         }
 
         function iniciarMicrofono() {
-            if (enExhibicion || hablando || panelAccionActivo) return;
+            if (enExhibicion || hablando) return;
 
             const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!Reconocimiento) {
@@ -966,7 +748,7 @@
                     return;
                 }
 
-                if (/(modo normal|quita el modo|quitar modo|cierra la música|apaga la música|cerrar acción)/.test(t)) {
+                if (/(modo normal|quita el modo|quitar modo)/.test(t)) {
                     restaurarModoNormal();
                     hablar("Listo, modo normal.");
                     return;
@@ -995,26 +777,7 @@
                     const emocionRecibida = datos.emocion || 'normal';
                     aplicarEmocion(emocionRecibida);
 
-                    if (datos.accion) {
-                        const tipo = datos.accion;
-                        const query = datos.query || '';
-
-                        // Buscar videoId antes de mostrar el panel
-                        let videoId = null;
-                        try {
-                            const respYt = await fetch(`${URL_YOUTUBE}${encodeURIComponent(query)}`);
-                            const dataYt = await respYt.json();
-                            if (dataYt && dataYt.video_id) {
-                                videoId = dataYt.video_id;
-                            }
-                        } catch (e) {
-                            console.log('Error buscando videoId:', e);
-                        }
-
-                        hablar(datos.respuesta || "Listo.", emocionRecibida, () => {
-                            mostrarPanelAccion(tipo, query, videoId);
-                        });
-                    } else if (datos.respuesta) {
+                    if (datos.respuesta) {
                         hablar(datos.respuesta, emocionRecibida);
                     } else {
                         hablando = false;
@@ -1048,9 +811,11 @@
             }
         }
 
+        // ==========================================
+        // EVENTOS
+        // ==========================================
         boton.addEventListener('click', () => {
             if (enExhibicion) return;
-            if (panelAccionActivo) return;
 
             if (hablando) {
                 detenerHabla();
@@ -1060,7 +825,7 @@
             if (!despierto) {
                 despertar();
                 setTimeout(() => {
-                    if (despierto && !hablando && !panelAccionActivo) iniciarMicrofono();
+                    if (despierto && !hablando) iniciarMicrofono();
                 }, 650);
             } else {
                 iniciarMicrofono();
