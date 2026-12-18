@@ -22,18 +22,22 @@ except Exception:
 # FIREBASE POR URL DIRECTA (REST API)
 # ==========================================
 DB_URL = "https://titi-memoria-default-rtdb.firebaseio.com"
+FB_LAST_ERROR = ""
 
 def fb_get(path):
+    global FB_LAST_ERROR
     try:
         url = f"{DB_URL}/{path}.json"
         req = urllib.request.Request(url, headers={"User-Agent": "TitiBot/1.0"})
         with urllib.request.urlopen(req, timeout=6) as r:
             return json.loads(r.read().decode("utf-8"))
     except Exception as e:
+        FB_LAST_ERROR = f"GET {path}: {e}"
         print("FB GET error:", path, e)
         return None
 
 def fb_put(path, data):
+    global FB_LAST_ERROR
     try:
         url = f"{DB_URL}/{path}.json"
         payload = json.dumps(data).encode("utf-8")
@@ -44,10 +48,12 @@ def fb_put(path, data):
         with urllib.request.urlopen(req, timeout=6) as r:
             return json.loads(r.read().decode("utf-8"))
     except Exception as e:
+        FB_LAST_ERROR = f"PUT {path}: {e}"
         print("FB PUT error:", path, e)
         return None
 
 def fb_post(path, data):
+    global FB_LAST_ERROR
     try:
         url = f"{DB_URL}/{path}.json"
         payload = json.dumps(data).encode("utf-8")
@@ -58,16 +64,19 @@ def fb_post(path, data):
         with urllib.request.urlopen(req, timeout=6) as r:
             return json.loads(r.read().decode("utf-8"))
     except Exception as e:
+        FB_LAST_ERROR = f"POST {path}: {e}"
         print("FB POST error:", path, e)
         return None
 
 def fb_delete(path):
+    global FB_LAST_ERROR
     try:
         url = f"{DB_URL}/{path}.json"
         req = urllib.request.Request(url, method="DELETE", headers={"User-Agent": "TitiBot/1.0"})
         with urllib.request.urlopen(req, timeout=6) as r:
             return json.loads(r.read().decode("utf-8"))
     except Exception as e:
+        FB_LAST_ERROR = f"DELETE {path}: {e}"
         print("FB DELETE error:", path, e)
         return None
 
@@ -138,10 +147,12 @@ REGLA CRÍTICA DE CONOCIMIENTO:
 - Si tienes herramienta de búsqueda web, úsala para verificar información actual.
 - NUNCA digas "en mi época no existía", "vengo del futuro y no sé eso", "no conozco esta época" ni evadas con el futuro.
 - Solo menciona que vienes del futuro si te preguntan DIRECTAMENTE por tu origen. Si no, actúa como un niño robot actual.
+- NUNCA digas que estás programado, ni que tus respuestas están programadas, ni que alguien te programó para saber algo. Responde como si lo supieras de verdad.
 
 REGLA DE FECHAS Y CÁLCULOS:
 - Usa SIEMPRE el contexto temporal y los datos de la familia que se te dan abajo.
 - Si te preguntan cuántos días faltan para un cumpleaños, usa el número exacto que aparece en los DATOS DE LA FAMILIA. No inventes fechas.
+- Si te preguntan la edad de alguien, usa el campo edad de los DATOS DE LA FAMILIA tal cual. No calcules ni inventes.
 - Si te preguntan si hoy es feriado, revisa la lista de feriados de Bolivia.
 
 FRASE FAMILIAR: "¿En qué aspecto?" (chiste interno de la familia; úsalo SOLO en bromas y como máximo una vez por conversación, nunca en respuestas serias).
@@ -155,18 +166,18 @@ ESTILO DE RESPUESTA:
 LISTA_COMPRAS = []
 HISTORIAL_CHAT = []
 
-CUMPLES = {
-    "01-01": ["Abuelo Negro", "Negra"],
-    "09-03": ["Abuela Goyita"],
-    "17-09": ["Pogua"],
-    "09-02": ["Gorda"],
-    "24-11": ["Carlota"],
-    "18-04": ["Bill"],
-    "21-07": ["Flavita"],
-    "31-07": ["Nachita"],
-    "02-10": ["Pablito"],
-    "05-06": ["Bebo"],
-}
+ANIMALES_PABLITO = [
+    ("perrito", "guau guau"),
+    ("gatito", "miau miau"),
+    ("vaca", "muuu"),
+    ("patito", "cuac cuac"),
+    ("pollito", "pío pío"),
+    ("caballo", "ííí"),
+    ("ovejita", "beeee"),
+    ("ranita", "croac croac"),
+    ("elefante", "paaa"),
+    ("leoncito", "grrrr")
+]
 
 class Pregunta(BaseModel):
     texto: str
@@ -237,6 +248,19 @@ def calcular_dias_hasta_cumple(cumple_md):
         return (fecha - hoy).days
     except Exception:
         return None
+
+def buscar_miembro(texto, familia_fb):
+    if not familia_fb:
+        return None, None
+    t = texto.lower()
+    for clave, d in familia_fb.items():
+        if not isinstance(d, dict):
+            continue
+        nombres = [clave.lower(), str(d.get("apodo", "")).lower(), str(d.get("nombre", "")).lower()]
+        for n in nombres:
+            if n and len(n) >= 3 and re.search(r'\b' + re.escape(n) + r'\b', t):
+                return clave, d
+    return None, None
 
 def formatear_familia_para_prompt(familia_fb):
     if not familia_fb:
@@ -383,20 +407,25 @@ def get_icon():
 
 @app.get("/debug_firebase")
 def debug_firebase():
+    global FB_LAST_ERROR
+    FB_LAST_ERROR = ""
     fam = fb_get("familia")
     return {
         "db_url": DB_URL,
-        "conexion_ok": fam is not None,
+        "conexion_ok": FB_LAST_ERROR == "",
+        "ultimo_error": FB_LAST_ERROR or "ninguno",
         "miembros_en_db": len(fam) if isinstance(fam, dict) else 0,
         "tipo_respuesta": str(type(fam))
     }
 
 @app.get("/init_familia")
 def init_familia():
+    global FB_LAST_ERROR
+    FB_LAST_ERROR = ""
     res = fb_put("familia", FAMILIA_COMPLETA)
     if res is not None:
         return {"ok": True, "mensaje": f"Se cargaron {len(FAMILIA_COMPLETA)} miembros en Firebase"}
-    return {"ok": False, "error": "No se pudo escribir en Firebase. Revisa las reglas ('.read': true, '.write': true)."}
+    return {"ok": False, "error": "No se pudo escribir en Firebase", "detalle": FB_LAST_ERROR}
 
 @app.post("/preguntar")
 def preguntar(p: Pregunta):
@@ -423,7 +452,70 @@ def preguntar(p: Pregunta):
         agregar_historial(texto, neg)
         return {"respuesta": neg, "emocion": "normal"}
 
-    # 1. Sorteo y Tareas (acciones estructuradas)
+    # 1. Consultas de edad (desde Firebase)
+    if ("años" in t or "edad" in t) and any(k in t for k in ["cuántos", "cuantos", "qué edad", "que edad", "tiene"]):
+        fam = leer_familia()
+        clave, d = buscar_miembro(texto, fam)
+        if d:
+            apodo = d.get("apodo", clave)
+            edad = d.get("edad", "")
+            if str(edad).isdigit():
+                resp = f"{apodo} tiene {edad} años."
+            else:
+                resp = f"{apodo} tiene {edad}."
+            agregar_historial(texto, resp)
+            return {"respuesta": resp, "emocion": "feliz"}
+
+    # 2. Consultas de cumpleaños (desde Firebase)
+    if "cumpleaños" in t or "cumple" in t:
+        fam = leer_familia()
+        clave, d = buscar_miembro(texto, fam)
+        if d:
+            apodo = d.get("apodo", clave)
+            cumple = d.get("cumple", "")
+            if "hoy" in t:
+                hoy_md = ahora_bo().strftime("%m-%d")
+                if cumple == hoy_md:
+                    resp = f"¡Hoy cumple años {apodo}! ¡Felicidades!"
+                    emocion = "fiesta"
+                else:
+                    resp = f"Hoy no es el cumpleaños de {apodo}."
+                    emocion = "normal"
+                agregar_historial(texto, resp)
+                return {"respuesta": resp, "emocion": emocion}
+            if any(k in t for k in ["cuántos", "cuantos", "falta", "faltan", "días", "dias"]):
+                dias = calcular_dias_hasta_cumple(cumple)
+                if dias == 0:
+                    resp = f"¡Hoy cumple años {apodo}! ¡Felicidades!"
+                    emocion = "fiesta"
+                elif dias == 1:
+                    resp = f"Falta 1 día para el cumpleaños de {apodo}."
+                    emocion = "feliz"
+                else:
+                    resp = f"Faltan {dias} días para el cumpleaños de {apodo}."
+                    emocion = "feliz"
+                agregar_historial(texto, resp)
+                return {"respuesta": resp, "emocion": emocion}
+            if any(k in t for k in ["cuándo", "cuando", "fecha", "qué día", "que dia"]):
+                resp = f"{apodo} cumple el {cumple}."
+                agregar_historial(texto, resp)
+                return {"respuesta": resp, "emocion": "feliz"}
+        if "hoy" in t and ("quién" in t or "quien" in t):
+            hoy_md = ahora_bo().strftime("%m-%d")
+            nombres = []
+            for clave, d in fam.items():
+                if isinstance(d, dict) and d.get("cumple") == hoy_md:
+                    nombres.append(d.get("apodo", clave))
+            if nombres:
+                resp = f"¡Hoy cumple años {', '.join(nombres)}! ¡Felicidades!"
+                emocion = "fiesta"
+            else:
+                resp = "Hoy no cumple años nadie de la familia."
+                emocion = "normal"
+            agregar_historial(texto, resp)
+            return {"respuesta": resp, "emocion": emocion}
+
+    # 3. Sorteo y Tareas
     if any(k in t for k in ["sortea", "sorteo", "saca un nombre", "elige a alguien"]):
         miembros = ["Pogua", "Carlota", "Negra", "Bill", "Flavita", "Gorda", "Bebo", "Abuelo Negro", "Abuela Goyita", "Nachita", "Mia", "Flavia"]
         elegido = random.choice(miembros)
@@ -442,8 +534,10 @@ def preguntar(p: Pregunta):
         asig = [f"{miembros[i]} le toca {tareas[i]}" for i in range(min(len(miembros), len(tareas)))]
         return {"respuesta": "Hoy toca: " + ", ".join(asig) + ".", "emocion": "feliz"}
 
-    # 2. Lista de compras
+    # 4. Lista de compras (con protección de cumpleaños/familia)
     if any(k in t for k in ["agrega", "añade", "apunta", "pon"]) and "lista" in t:
+        if any(w in t for w in ["cumpleaños", "familia", "datos", "miembros"]):
+            return {"respuesta": "No puedo agregar cumpleaños ni datos de la familia a la lista de compras.", "emocion": "normal"}
         m = re.search(r'(?:agrega|añade|apunta|pon)\s+(.+?)\s+(?:a la lista|en la lista)?$', texto, re.IGNORECASE)
         if m:
             item = m.group(1).strip()
@@ -455,12 +549,14 @@ def preguntar(p: Pregunta):
             return {"respuesta": "En la lista está: " + ", ".join(LISTA_COMPRAS) + ".", "emocion": "normal"}
         return {"respuesta": "La lista está vacía. ¿Qué quieren que apunte?", "emocion": "confundido"}
 
-    if "borra la lista" in t or "vacía la lista" in t:
-        LISTA_COMPRAS = []
-        return {"respuesta": "Listo, lista borrada. Empezamos de nuevo.", "emocion": "normal"}
+    if ("borra" in t or "vacía" in t or "vacia" in t or "elimina" in t or "limpia" in t) and "lista" in t:
+        if any(w in t for w in ["cumpleaños", "familia", "datos", "miembros"]):
+            return {"respuesta": "No puedo borrar los datos de la familia ni los cumpleaños. Solo puedo borrar la lista de compras.", "emocion": "normal"}
+        LISTA_COMPRAS.clear()
+        return {"respuesta": "Listo, borré solo la lista de compras. Los cumpleaños y datos de la familia siguen seguros.", "emocion": "feliz"}
 
-    # 3. Temporizador
-    m = re.search(r'temporizador de (\d+) minutos?', t)
+    # 5. Temporizador (regex flexible)
+    m = re.search(r'temporizador(?:\s+de)?\s+(\d+)\s*minutos?', t)
     if m:
         mins = int(m.group(1))
         return {"respuesta": f"Temporizador de {mins} minutos iniciado. ¡Yo te aviso!", "emocion": "feliz", "timer": mins * 60}
@@ -468,15 +564,16 @@ def preguntar(p: Pregunta):
     if "modo concentración" in t or "modo concentracion" in t:
         return {"respuesta": "Modo concentración activado por 25 minutos. ¡A estudiar o trabajar!", "emocion": "normal", "timer": 1500}
 
-    # 4. Modos visuales / UI
+    # 6. Modos visuales / UI
     if "modo fiesta" in t:
         return {"respuesta": "¡Modo fiesta activado! A bailar conmigo.", "emocion": "fiesta"}
 
     if "asco" in t or "asqueroso" in t or "vomito" in t:
         return {"respuesta": "¡Puaj! Eso sí me dio asquito.", "emocion": "vomito"}
 
-    if "pablito" in t or "titito" in t or "modo bebe" in t:
-        return {"respuesta": "¡Hola Pablito! Mira, un perrito dice guau. ¿Quieres escuchar más animalitos?", "emocion": "bebe"}
+    if any(k in t for k in ["háblale a pablito", "hablale a pablito", "modo bebe", "modo bebé", "habla con pablito", "cuéntale a pablito", "cuentale a pablito", "juega con pablito"]):
+        animal, sonido = random.choice(ANIMALES_PABLITO)
+        return {"respuesta": f"¡Hola Pablito! Mira, un {animal} dice {sonido}. ¿Quieres escuchar otro animalito?", "emocion": "bebe"}
 
     if "modo navidad" in t:
         return {"respuesta": "¡Feliz Navidad, familia!", "emocion": "navidad"}
@@ -484,7 +581,7 @@ def preguntar(p: Pregunta):
     if "pista" in t or "secreto del futuro" in t:
         return {"respuesta": "A veces sueño con un taller lleno de herramientas... y alguien que ríe como ustedes.", "emocion": "glitch"}
 
-    # 5. TODO LO DEMÁS: LA IA PIENSA CON CONTEXTO REAL
+    # 7. TODO LO DEMÁS: LA IA PIENSA CON CONTEXTO REAL
     familia_fb = leer_familia()
     familia_texto = formatear_familia_para_prompt(familia_fb)
 
@@ -505,6 +602,7 @@ def preguntar(p: Pregunta):
     - Si te piden chiste, adivinanza, cuento, dato curioso, historia navideña, clima o noticias, invéntalo o búscalo según tu criterio, pero hazlo con tu voz de Titi.
     - Usa la búsqueda web si necesitas información actual (política, noticias, deportes, clima, etc.).
     - Usa el contexto temporal y los datos de familia para fechas, cumpleaños, edades y feriados.
+    - NUNCA digas que estás programado ni que tus respuestas están programadas. Responde como si lo supieras de verdad.
     - NO uses emojis ni asteriscos ni descripciones físicas (*sonríe*, etc.).
     - Elige una emoción coherente SOLO de esta lista:
       normal, feliz, sorpresa, amor, enojado, triste, confundido, pensando, guino, presumido, saludo, reverencia, afirmar, negar, inspeccionar, sacudida, baile, tierno, divertido.
