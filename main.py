@@ -27,7 +27,11 @@ firebase_listo = False
 try:
     credenciales_json = os.environ.get("FIREBASE_CREDENTIALS", "")
     if credenciales_json and not firebase_admin._apps:
-        credenciales_json = credenciales_json.replace("\\n", "\n")
+        # 🔧 Limpieza clave: convertir saltos de línea REALES en \n escapados
+        credenciales_json = credenciales_json.replace("\r\n", "\\n").replace("\n", "\\n")
+        # Y luego restaurar los \n escapados que ya venían bien (por si acaso)
+        # (no hacemos nada más: json.loads entiende los \n escapados)
+
         cred_dict = json.loads(credenciales_json)
         cred = credentials.Certificate(cred_dict)
         firebase_admin.initialize_app(cred, {
@@ -42,7 +46,6 @@ try:
         print("⚠️ Falta FIREBASE_CREDENTIALS en Render")
 except Exception as e:
     print("❌ Error conectando Firebase:", e)
-
 app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
