@@ -3,7 +3,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
 import os, json, random, re, urllib.request
-from urllib.parse import quote_plus
 from datetime import datetime
 from google import genai
 from groq import Groq
@@ -376,58 +375,6 @@ def get_sw():
 @app.get("/icono.png")
 def get_icon():
     return FileResponse("icono.png", media_type="image/png")
-
-@app.get("/youtube")
-def buscar_youtube(q: str = "música fiesta"):
-    query = quote_plus(q)
-
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
-        "Accept-Language": "es-BO,es;q=0.9,en;q=0.8",
-        "Accept": "text/html,application/xhtml+xml",
-        "Accept-Encoding": "identity",
-        "Cookie": "CONSENT=YES+cb.20210328-17-p0.en+FX+678; SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiA_LyaBg"
-    }
-
-    urls = [
-        f"https://m.youtube.com/results?search_query={query}",
-        f"https://www.youtube.com/results?search_query={query}&hl=es&gl=BO"
-    ]
-
-    for url in urls:
-        try:
-            req = urllib.request.Request(url, headers=headers)
-            with urllib.request.urlopen(req, timeout=7) as resp:
-                html = resp.read().decode("utf-8", errors="ignore")
-
-            patrones = [
-                r'"videoId":"([a-zA-Z0-9_-]{11})"',
-                r'videoId%22%3A%22([a-zA-Z0-9_-]{11})',
-                r'watch\?v=([a-zA-Z0-9_-]{11})'
-            ]
-            for patron in patrones:
-                ids = re.findall(patron, html)
-                if ids:
-                    return {"video_id": ids[0]}
-        except Exception:
-            continue
-
-    # Respaldo: Piped API pública
-    try:
-        piped_url = f"https://pipedapi.kavin.rocks/search?q={query}&filter=videos"
-        req = urllib.request.Request(piped_url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-        for item in data.get("items", []):
-            url_item = item.get("url", "")
-            if "v=" in url_item:
-                vid = url_item.split("v=")[-1].split("&")[0]
-                if len(vid) == 11:
-                    return {"video_id": vid}
-    except Exception:
-        pass
-
-    return {"video_id": None}
 
 @app.post("/preguntar")
 def preguntar(p: Pregunta):
