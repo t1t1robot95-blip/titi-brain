@@ -21,7 +21,7 @@
 
         #avatar {
             opacity: 0.25;
-            transition: opacity 0.6s ease, width 0.45s ease, height 0.45s ease, transform 0.45s ease;
+            transition: opacity 0.6s ease;
             width: 74vmin; height: 74vmin;
             max-width: 620px; max-height: 620px;
             z-index: 12;
@@ -122,6 +122,19 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+        }
+
+        #timer-countdown {
+            display: none;
+            position: absolute;
+            bottom: 48px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #A9C7D9;
+            font-size: 14px;
+            opacity: 0.9;
+            z-index: 30;
+            letter-spacing: 1px;
         }
 
         #nieve {
@@ -244,6 +257,7 @@
         <div id="clima-siesta">Cargando clima...</div>
     </div>
 
+    <div id="timer-countdown"></div>
     <div id="estado-extra"></div>
     <div id="texto-ayuda">[ Toca la pantalla para hablar ]</div>
 
@@ -269,6 +283,7 @@
         const relojSiesta = document.getElementById('reloj-siesta');
         const fechaSiesta = document.getElementById('fecha-siesta');
         const climaSiesta = document.getElementById('clima-siesta');
+        const timerCountdown = document.getElementById('timer-countdown');
 
         let hablando = false;
         let despierto = false;
@@ -284,11 +299,11 @@
         let timerCabezada = null;
         let timerDormir = null;
 
+        let timerInterval = null;
+        let timerEnd = 0;
+
         const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
 
-        // ==========================================
-        // RELOJ, FECHA Y CLIMA EN MODO SIESTA
-        // ==========================================
         function actualizarRelojSiesta() {
             const ahora = new Date();
             const hh = String(ahora.getHours()).padStart(2, '0');
@@ -334,9 +349,6 @@
         cargarClimaSiesta();
         setInterval(cargarClimaSiesta, 15 * 60 * 1000);
 
-        // ==========================================
-        // BOOPFACE / EMOCIONES
-        // ==========================================
         function jugarExpresion(nombre) {
             if (!avatar || typeof avatar.play !== 'function') return;
             try { avatar.play(nombre); } catch (e) {}
@@ -413,9 +425,6 @@
             { nombre: 'beat', frase: 'latido' }
         ];
 
-        // ==========================================
-        // EFECTOS VISUALES
-        // ==========================================
         function limpiarEfectosVisuales() {
             nieve.style.display = 'none';
             efectosNavidad.style.display = 'none';
@@ -552,9 +561,6 @@
             }
         }
 
-        // ==========================================
-        // HABLAR
-        // ==========================================
         function detenerHabla() {
             const sintesis = window.speechSynthesis;
             if (sintesis) sintesis.cancel();
@@ -593,12 +599,7 @@
 
                 if (enExhibicion) return;
 
-                if (despierto) {
-                    setTimeout(() => {
-                        if (despierto && !hablando && !enExhibicion) iniciarMicrofono();
-                    }, 500);
-                }
-
+                // NO auto-escucha para evitar bucle
                 programarDormirPorInactividad();
             };
 
@@ -609,9 +610,6 @@
             sintesis.speak(utterance);
         }
 
-        // ==========================================
-        // MICRÓFONO Y COMANDOS
-        // ==========================================
         function detenerMicrofono() {
             if (reconocimiento) {
                 try { reconocimiento.stop(); } catch(e) {}
@@ -626,16 +624,16 @@
 
         function programarDormirPorInactividad() {
             cancelarTemporizadoresDormir();
-            if (!despierto || hablando || enExhibicion || modoActivo) return;
+            if (!despierto || hablando || enExhibicion || modoActivo || timerEnd) return;
 
             timerCabezada = setTimeout(() => {
-                if (despierto && !hablando && !enExhibicion && !modoActivo) {
+                if (despierto && !hablando && !enExhibicion && !modoActivo && !timerEnd) {
                     jugarExpresion('doze');
                 }
             }, TIEMPO_CABEZADA_MS);
 
             timerDormir = setTimeout(() => {
-                if (despierto && !hablando && !enExhibicion && !modoActivo) {
+                if (despierto && !hablando && !enExhibicion && !modoActivo && !timerEnd) {
                     detenerMicrofono();
                     dormir();
                 }
@@ -716,6 +714,34 @@
             return false;
         }
 
+        function actualizarCountdown() {
+            if (!timerEnd) {
+                timerCountdown.style.display = 'none';
+                return;
+            }
+            const restante = Math.ceil((timerEnd - Date.now()) / 1000);
+            if (restante <= 0) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                timerEnd = 0;
+                timerCountdown.style.display = 'none';
+                despertar();
+                hablar("¡Tiempo cumplido! ¿Qué sigue?", 'feliz');
+                return;
+            }
+            const mm = String(Math.floor(restante / 60)).padStart(2, '0');
+            const ss = String(restante % 60).padStart(2, '0');
+            timerCountdown.innerText = `⏳ ${mm}:${ss}`;
+            timerCountdown.style.display = 'block';
+        }
+
+        function programarTemporizador(segundos) {
+            if (timerInterval) clearInterval(timerInterval);
+            timerEnd = Date.now() + segundos * 1000;
+            actualizarCountdown();
+            timerInterval = setInterval(actualizarCountdown, 500);
+        }
+
         function iniciarMicrofono() {
             if (enExhibicion || hablando) return;
 
@@ -737,9 +763,11 @@
             };
 
             reconocimiento.onresult = async (event) => {
+                if (hablando) return;
                 escuchando = false;
-                const texto = event.results[0][0].transcript;
-                const t = texto.toLowerCase().trim();
+                const texto = event.results[0][0].transcript.trim();
+                if (!texto) return;
+                const t = texto.toLowerCase();
                 estadoExtra.innerText = "Tú: " + texto;
                 cancelarTemporizadoresDormir();
 
@@ -777,6 +805,10 @@
                     const emocionRecibida = datos.emocion || 'normal';
                     aplicarEmocion(emocionRecibida);
 
+                    if (datos.timer) {
+                        programarTemporizador(datos.timer);
+                    }
+
                     if (datos.respuesta) {
                         hablar(datos.respuesta, emocionRecibida);
                     } else {
@@ -811,9 +843,6 @@
             }
         }
 
-        // ==========================================
-        // EVENTOS
-        // ==========================================
         boton.addEventListener('click', () => {
             if (enExhibicion) return;
 
