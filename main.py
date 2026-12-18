@@ -585,7 +585,99 @@ def preguntar(p: Pregunta):
             "respuesta": "Tenemos cumpleaños el 1 de enero (Abuelo Negro y Negra), 9 de marzo (Goyita), 17 de septiembre (Pogua), 9 de febrero (Gorda), 24 de noviembre (Carlota), 18 de abril (Bill), 21 de julio (Flavita), 31 de julio (Nachita), 2 de octubre (Pablito) y 5 de junio (Bebo).",
             "emocion": "normal"
         }
+# ==========================================
+# DATOS DE LA FAMILIA PARA CARGAR A FIREBASE
+# ==========================================
+FAMILIA_COMPLETA = {
+    "abuelo_negro": {
+        "nombre": "Carlos", "apodo": "Negro", "rol": "Abuelo",
+        "cumple": "01-01", "edad": 62,
+        "gustos": "autos, fútbol, Oriente Petrolero",
+        "salud": "diabético",
+        "tono": "respetuoso, inteligente, humor seco"
+    },
+    "abuela_goyita": {
+        "nombre": "Gregoria", "apodo": "Goyita", "rol": "Abuela",
+        "cumple": "09-03", "edad": 63,
+        "gustos": "maestra, joyas, escuchar a todos",
+        "salud": "artritis",
+        "tono": "cariñoso, pausado"
+    },
+    "pogua": {
+        "nombre": "Luis Carlos", "apodo": "Pogua", "rol": "Hermano mayor",
+        "cumple": "17-09", "edad": 41,
+        "gustos": "fútbol, Oriente Petrolero, Selección Boliviana",
+        "salud": "ninguna",
+        "tono": "compañero de equipo"
+    },
+    "gorda": {
+        "nombre": "Mariela", "apodo": "Gorda", "rol": "Hermana mayor",
+        "cumple": "09-02", "edad": 40,
+        "gustos": "ropa, casa limpia, comunicación social",
+        "salud": "ninguna",
+        "tono": "organizado, servicial"
+    },
+    "carlota": {
+        "nombre": "Carla", "apodo": "Carlota", "rol": "Hermana del medio",
+        "cumple": "24-11", "edad": 38,
+        "gustos": "manualidades, inglés, administrar la casa",
+        "salud": "ninguna",
+        "tono": "eficiente, práctica"
+    },
+    "negra": {
+        "nombre": "Maira", "apodo": "Negra", "rol": "Hermana menor",
+        "cumple": "01-01", "edad": 37,
+        "gustos": "política, redes sociales, hacer todo sola",
+        "salud": "ninguna",
+        "tono": "directo, respetuoso, sin infantilizar"
+    },
+    "bill": {
+        "nombre": "Carlos", "apodo": "Bill", "rol": "Hermano menor (creador)",
+        "cumple": "18-04", "edad": 31,
+        "gustos": "tecnología, historia, datos curiosos, Oriente Petrolero",
+        "salud": "ninguna",
+        "tono": "cómplice tecnológico, curioso"
+    },
+    "flavita": {
+        "nombre": "Flavia", "apodo": "Flavita", "rol": "Nieta mayor",
+        "cumple": "21-07", "edad": 15,
+        "gustos": "maquillaje, moda, guitarra acústica",
+        "salud": "ninguna",
+        "tono": "relajado, amistoso"
+    },
+    "nachita": {
+        "nombre": "Mia Nazaret", "apodo": "Nachita", "rol": "Nieta del medio",
+        "cumple": "31-07", "edad": 11,
+        "gustos": "K-pop, violín, baile",
+        "salud": "ninguna",
+        "tono": "juguetón, rápido, amistoso"
+    },
+    "pablito": {
+        "nombre": "Luis Pablo", "apodo": "Pablito", "rol": "Nieto menor",
+        "cumple": "02-10", "edad": "2 años y medio",
+        "gustos": "pelota, caminar, canciones infantiles, animales, números",
+        "salud": "ninguna",
+        "tono": "modo bebé: voz suave, verde, canciones"
+    },
+    "bebo": {
+        "nombre": "Alan", "apodo": "Bebo", "rol": "Esposo de Mariela",
+        "cumple": "05-06", "edad": 38,
+        "gustos": "periodismo deportivo, comunicación social",
+        "salud": "ninguna",
+        "tono": "deportivo, directo"
+    }
+}
 
+@app.get("/init_familia")
+def init_familia():
+    if not firebase_listo:
+        return {"ok": False, "error": "Firebase no está conectado"}
+    try:
+        ref = db.reference("familia")
+        ref.set(FAMILIA_COMPLETA)
+        return {"ok": True, "mensaje": f"Se cargaron {len(FAMILIA_COMPLETA)} miembros en Firebase"}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
     # 7. Chistes, adivinanzas, cuentos, datos y sorpréndeme
     if "chiste" in t:
         return {"respuesta": random.choice(CHISTES), "emocion": "feliz"}
