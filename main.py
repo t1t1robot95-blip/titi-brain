@@ -3,6 +3,29 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
 import os, json, random, re, urllib.request
+import firebase_admin
+from firebase_admin import credentials, db
+
+# --- Conexión a Firebase ---
+firebase_listo = False
+try:
+    credenciales_json = os.environ.get("FIREBASE_CREDENTIALS", "")
+    if credenciales_json:
+        # Corrige posibles dobles barras en los saltos de línea de la llave
+        credenciales_json = credenciales_json.replace("\\n", "\n")
+        cred_dict = json.loads(credenciales_json)
+        cred = credentials.Certificate(cred_dict)
+
+        # Pega aquí la URL de tu base de datos (la viste en Realtime Database)
+        firebase_admin.initialize_app(cred, {
+            "databaseURL": "https://titi-memoria-default-rtdb.firebaseio.com/"
+        })
+        firebase_listo = True
+        print("✅ Firebase conectado")
+    else:
+        print("⚠️ Falta FIREBASE_CREDENTIALS en Render")
+except Exception as e:
+    print("❌ Error conectando Firebase:", e)
 from datetime import datetime, timedelta, timezone
 from google import genai
 from groq import Groq
@@ -306,6 +329,44 @@ def obtener_clima():
         return f"En Santa Cruz está {desc}, con {temp:.0f} grados."
     except Exception:
         return "No pude consultar el clima ahora mismo."
+
+def leer_familia():
+    if not firebase_listo:
+        return {}
+    try:
+        ref = db.reference("familia")
+        return ref.get() or {}
+    except Exception as e:
+        print("Error leyendo familia:", e)
+        return {}
+
+def leer_historial_firebase():
+    if not firebase_listo:
+        return []
+    try:
+        ref = db.reference("historial")
+        datos = ref.get() or []
+        if isinstance(datos, dict):
+            # Firebase a veces devuelve diccionario, lo convertimos a lista
+            datos = list(datos.values())
+        return datos[-12:]
+    except Exception:
+        return []
+
+def guardar_historial_firebase(usuario, titi):
+    if not firebase_listo:
+        return
+    try:
+        ref = db.reference("historial")
+        ref.push({"usuario": usuario, "titi": titi, "fecha": ahora_bo().isoformat()})
+        # Limpieza: si hay más de 30 mensajes, borramos los más viejos
+        todos = ref.get() or {}
+        if isinstance(todos, dict) and len(todos) > 30:
+            claves = list(todos.keys())
+            for k in claves[:-30]:
+                ref.child(k).delete()
+    except Exception as e:
+        print("Error guardando historial:", e)
 
 def obtener_noticias():
     try:
