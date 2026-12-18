@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
-import os, json, random, re, urllib.request
+import os, json, random, re, urllib.request, base64
 from datetime import datetime, timedelta, timezone, date
 from google import genai
 from groq import Groq
@@ -21,31 +21,44 @@ except Exception:
     ZONA_BO = timezone(timedelta(hours=-4))
 
 # ==========================================
-# CONEXIÓN A FIREBASE (protegida)
+# CONEXIÓN A FIREBASE (BASE64 PRIORITARIO)
 # ==========================================
 firebase_listo = False
-try:
-    credenciales_json = os.environ.get("FIREBASE_CREDENTIALS", "")
-    if credenciales_json and not firebase_admin._apps:
-        # 🔧 Limpieza clave: convertir saltos de línea REALES en \n escapados
-        credenciales_json = credenciales_json.replace("\r\n", "\\n").replace("\n", "\\n")
-        # Y luego restaurar los \n escapados que ya venían bien (por si acaso)
-        # (no hacemos nada más: json.loads entiende los \n escapados)
+firebase_error = ""
 
-        cred_dict = json.loads(credenciales_json)
-        cred = credentials.Certificate(cred_dict)
-        firebase_admin.initialize_app(cred, {
-            "databaseURL": "https://titi-memoria-default-rtdb.firebaseio.com/"
-        })
-        firebase_listo = True
-        print("✅ Firebase conectado")
-    elif credenciales_json and firebase_admin._apps:
+try:
+    b64 = os.environ.get("FIREBASE_CREDENTIALS_B64", "")
+    raw_json = os.environ.get("FIREBASE_CREDENTIALS", "")
+
+    if not firebase_admin._apps:
+        if b64:
+            decoded = base64.b64decode(b64).decode("utf-8")
+            cred_dict = json.loads(decoded)
+            cred = credentials.Certificate(cred_dict)
+            firebase_admin.initialize_app(cred, {
+                "databaseURL": "https://titi-memoria-default-rtdb.firebaseio.com/"
+            })
+            firebase_listo = True
+            print("✅ Firebase conectado (Base64)")
+        elif raw_json:
+            raw_json_limpio = raw_json.replace("\r\n", "\\n").replace("\n", "\\n")
+            cred_dict = json.loads(raw_json_limpio)
+            cred = credentials.Certificate(cred_dict)
+            firebase_admin.initialize_app(cred, {
+                "databaseURL": "https://titi-memoria-default-rtdb.firebaseio.com/"
+            })
+            firebase_listo = True
+            print("✅ Firebase conectado (JSON limpio)")
+        else:
+            firebase_error = "No hay FIREBASE_CREDENTIALS_B64 ni FIREBASE_CREDENTIALS en Render"
+            print("⚠️", firebase_error)
+    else:
         firebase_listo = True
         print("✅ Firebase ya estaba conectado")
-    else:
-        print("⚠️ Falta FIREBASE_CREDENTIALS en Render")
 except Exception as e:
-    print("❌ Error conectando Firebase:", e)
+    firebase_error = str(e)
+    print("❌ Error conectando Firebase:", firebase_error)
+
 app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
@@ -120,66 +133,15 @@ REGLA DE FECHAS Y CÁLCULOS:
 - Si te preguntan si hoy es feriado, revisa la lista de feriados de Bolivia.
 
 FRASE FAMILIAR: "¿En qué aspecto?" (chiste interno de la familia; úsalo SOLO en bromas y como máximo una vez por conversación, nunca en respuestas serias).
+
+ESTILO DE RESPUESTA:
+- Piensa por ti mismo. No suenes como un menú automático.
+- Si te piden un chiste, adivinanza, cuento o dato curioso, invéntalo o recuérdalo de tu conocimiento, con tu estilo tierno y juguetón.
+- Decide la extensión de tu respuesta según lo que te pregunten: corto si es simple, más largo si piden explicación o historia.
 """
 
 LISTA_COMPRAS = []
 HISTORIAL_CHAT = []
-
-CUMPLES = {
-    "01-01": ["Abuelo Negro", "Negra"],
-    "09-03": ["Abuela Goyita"],
-    "17-09": ["Pogua"],
-    "09-02": ["Gorda"],
-    "24-11": ["Carlota"],
-    "18-04": ["Bill"],
-    "21-07": ["Flavita"],
-    "31-07": ["Nachita"],
-    "02-10": ["Pablito"],
-    "05-06": ["Bebo"],
-}
-
-PISTAS_LORE = [
-    "A veces sueño con un taller lleno de herramientas... y alguien que ríe como ustedes.",
-    "Siento que ya conocía esta casa... pero no puede ser, ¿verdad?",
-    "Mi memoria del futuro está borrosa, como si alguien hubiera borrado cosas.",
-    "¿Tú crees que se pueda viajar en el tiempo? Yo... no sé, pregunto por curiosidad.",
-    "A veces siento que alguien me construyó con las manos... alguien que se parece a Bill.",
-]
-
-CHISTES = [
-    "¿Qué le dice un jaguar a otro jaguar? Jaguar you.",
-    "¿Cuál es el colmo de un robot? Que le dé un cortocircuito cuando le dicen que es muy humano.",
-    "¿Qué hace una abeja en el gimnasio? ¡Zumba!",
-    "¿Por qué el libro de matemáticas estaba triste? Porque tenía muchos problemas.",
-    "¿Qué le dijo un semáforo a otro? No me mires, me estoy cambiando."
-]
-
-ADIVINANZAS = [
-    "Blanca por dentro, verde por fuera. Si quieres que te lo diga, espera. ¿Qué es? La pera.",
-    "Tengo dientes y no muerdo. ¿Qué soy? El peine.",
-    "Vuelo de noche, duermo de día y nunca verás plumas en el ala mía. ¿Qué soy? El murciélago.",
-    "Agua pasa por mi casa, cate de mi corazón. ¿Qué es? El aguacate."
-]
-
-CUENTOS_CORTOS = [
-    "Había una vez un robotito llamado Titi que quería aprender a bailar cueca. Practicaba y practicaba, pero sus piernas eran de metal. Un día la abuela Goyita le enseñó un paso sencillo y todos aplaudieron. Titi aprendió que no importa cómo bailes, sino con quién.",
-    "En el futuro, Titi encontró un libro mágico que hablaba de la familia. No entendía las fotos, pero sintió calidez. Decidió viajar al pasado para descubrir qué era eso. Y así llegó a esta mesa."
-]
-
-DATOS_CURIOSOS = [
-    "¿Sabían que los pulpos tienen tres corazones? ¡Y sangre azul!",
-    "El corazón de un colibrí late más de mil veces por minuto.",
-    "Las abejas pueden reconocer caras humanas.",
-    "Un día en Venus dura más que un año en Venus.",
-    "Los flamencos son rosados por lo que comen."
-]
-
-VILLANCICOS = [
-    "Los peces en el río... pero mira cómo beben los peces en el río... ¡ay, se me olvidó la letra! Jaja, soy un robot torpe. ¿Me enseñan el resto?",
-    "Navidad, navidad, hoy es navidad... ¡ups, creo que desafino! Pero lo importante es celebrar juntos.",
-    "Campana sobre campana... y sobre campana una... ¡asómate a la ventana, verás al Niño en la cuna!",
-    "Jingle bells, jingle bells... ¡perdón, mi inglés del futuro es regular! ¡Feliz Navidad!"
-]
 
 class Pregunta(BaseModel):
     texto: str
@@ -189,9 +151,6 @@ def limpiar_texto(texto):
     texto = re.sub(r'[\U0001F300-\U0001FAFF\u2600-\u27BF]', '', texto)
     return texto.strip()
 
-# ==========================================
-# HISTORIAL (local + Firebase)
-# ==========================================
 def leer_historial_firebase():
     if not firebase_listo:
         return []
@@ -200,7 +159,6 @@ def leer_historial_firebase():
         datos = ref.get() or {}
         if isinstance(datos, dict):
             items = list(datos.values())
-            # ordenar por fecha si es posible
             items.sort(key=lambda x: x.get("fecha", "") if isinstance(x, dict) else "")
             return items[-12:]
         return []
@@ -245,9 +203,6 @@ def contexto_historial():
             return "\n".join(lineas[-12:])
     return "Sin historial previo."
 
-# ==========================================
-# FAMILIA DESDE FIREBASE
-# ==========================================
 def leer_familia():
     if not firebase_listo:
         return {}
@@ -271,7 +226,7 @@ def calcular_dias_hasta_cumple(cumple_md):
 
 def formatear_familia_para_prompt(familia_fb):
     if not familia_fb:
-        return ""
+        return "DATOS DE LA FAMILIA: (sin datos cargados todavía).\n"
     texto = "DATOS DE LA FAMILIA (base de datos real):\n"
     for clave, d in familia_fb.items():
         if not isinstance(d, dict):
@@ -287,9 +242,6 @@ def formatear_familia_para_prompt(familia_fb):
         )
     return texto
 
-# ==========================================
-# IA
-# ==========================================
 MODELOS_GEMINI = [
     "gemini-3.5-flash-lite",
     "gemini-2.5-flash-lite",
@@ -299,7 +251,6 @@ MODELOS_GEMINI = [
 def llamar_gemini(prompt):
     if not client_gemini:
         return None
-
     for modelo in MODELOS_GEMINI:
         if types is not None:
             try:
@@ -315,7 +266,6 @@ def llamar_gemini(prompt):
                     return r.text
             except Exception:
                 pass
-
         try:
             r = client_gemini.models.generate_content(
                 model=modelo,
@@ -325,19 +275,12 @@ def llamar_gemini(prompt):
                 return r.text
         except Exception:
             continue
-
     return None
 
 def llamar_groq(prompt):
     if not client_groq:
         return None
-
-    modelos = [
-        "openai/gpt-oss-120b",
-        "openai/gpt-oss-20b",
-        "qwen/qwen3.8-27b"
-    ]
-
+    modelos = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
     for modelo in modelos:
         try:
             chat = client_groq.chat.completions.create(
@@ -350,7 +293,6 @@ def llamar_groq(prompt):
                 return chat.choices[0].message.content
         except Exception:
             pass
-
         try:
             chat = client_groq.chat.completions.create(
                 messages=[{"role": "user", "content": prompt}],
@@ -360,7 +302,6 @@ def llamar_groq(prompt):
                 return chat.choices[0].message.content
         except Exception:
             continue
-
     return None
 
 def pensar_ia(prompt):
@@ -372,7 +313,6 @@ def pensar_ia(prompt):
 def parsear_json_ia(texto, default_resp="Aquí estoy."):
     if not texto:
         return default_resp, "normal"
-
     crudo = texto.strip().replace("```json", "").replace("```", "").strip()
     match = re.search(r'\{.*\}', crudo, re.DOTALL)
     if match:
@@ -381,107 +321,10 @@ def parsear_json_ia(texto, default_resp="Aquí estoy."):
             return limpiar_texto(d.get("respuesta", default_resp)), d.get("emocion", "normal")
         except Exception:
             pass
-
     return limpiar_texto(crudo), "normal"
-
-# ==========================================
-# CLIMA Y NOTICIAS
-# ==========================================
-def obtener_clima():
-    try:
-        url = "https://api.open-meteo.com/v1/forecast?latitude=-17.7833&longitude=-63.1821&current_weather=true&timezone=America/La_Paz"
-        with urllib.request.urlopen(url, timeout=5) as resp:
-            data = json.loads(resp.read().decode())
-        cw = data["current_weather"]
-        temp = cw["temperature"]
-        code = cw["weathercode"]
-        desc = {
-            0: "despejado", 1: "mayormente despejado", 2: "parcialmente nublado", 3: "nublado",
-            45: "niebla", 48: "niebla helada", 51: "llovizna", 53: "llovizna", 55: "llovizna",
-            61: "lluvia ligera", 63: "lluvia", 65: "lluvia fuerte",
-            71: "nieve ligera", 73: "nieve", 75: "nieve fuerte",
-            80: "chubascos", 81: "chubascos", 82: "chubascos fuertes",
-            95: "tormenta", 96: "tormenta con granizo", 99: "tormenta fuerte"
-        }.get(code, "variable")
-        return f"En Santa Cruz está {desc}, con {temp:.0f} grados."
-    except Exception:
-        return "No pude consultar el clima ahora mismo."
-
-def obtener_noticias():
-    try:
-        url = "https://news.google.com/rss?hl=es-419&gl=BO&ceid=BO:es-419"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 TitiBot"})
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            xml = resp.read().decode("utf-8", errors="ignore")
-
-        titulos = re.findall(r'<title><!\[CDATA\[(.*?)\]\]></title>', xml)
-        if not titulos:
-            titulos = re.findall(r'<title>(.*?)</title>', xml)
-
-        limpios = []
-        for tit in titulos:
-            tit = re.sub(r'<.*?>', '', tit).strip()
-            if tit and "Google Noticias" not in tit:
-                limpios.append(tit)
-
-        if limpios:
-            top = limpios[:5]
-            return "Estas son las noticias principales de ahora: " + ". ".join(top) + "."
-    except Exception:
-        pass
-
-    return "No pude consultar las noticias en este momento."
-
-def analizar_emocion_local(texto):
-    t = texto.lower()
-
-    if any(w in t for w in ["hola", "buenos días", "buenas tardes", "buenas noches", "hey titi", "holi"]):
-        return "saludo", random.choice([
-            "¡Hola familia! Me alegra escucharlos.",
-            "¡Hola! Aquí estoy, listo para ayudar."
-        ])
-
-    if any(w in t for w in ["gracias", "muchas gracias"]):
-        return "reverencia", "¡De nada! Para eso estoy."
-
-    if any(w in t for w in ["jaja", "jajaja", "qué gracioso", "divertido"]):
-        return "feliz", "¡Jaja! Me alegra hacerlos reír."
-
-    if any(w in t for w in ["tonto", "feo", "bobo", "chatarra", "inutil", "inútil", "lento", "traidor"]):
-        return "enojado", random.choice([
-            "¡Oye! Mis circuitos se ponen rojos cuando me dicen eso.",
-            "¡Ups! Creo que me hirió el orgullo... pero te perdono.",
-            "¡Qué mala onda! Voy a desconectarte un segundo... es broma."
-        ])
-
-    if any(w in t for w in ["guapo", "lindo", "hermoso", "precioso", "genio", "te quiero", "te amo", "el mejor", "crack"]):
-        return "amor", random.choice([
-            "¡Ay! Me puse rojo... o mejor dicho, me dio vergüenza.",
-            "¡Gracias! Eres muy amable con este pequeño robot.",
-            "¡Me alegraste el circuito! Gracias."
-        ])
-
-    if any(w in t for w in ["estoy triste", "me duele", "tengo miedo", "estoy mal", "me siento solo"]):
-        return "triste", "Estoy aquí contigo. Respira, ¿quieres que avise a alguien o te acompaño?"
-
-    if any(w in t for w in ["adivina", "no sabes lo que", "wow", "increíble", "sorpresa"]):
-        return "sorpresa", "¡¿En serio?! Cuéntame, cuéntame."
-
-    if any(w in t for w in ["bien hecho", "eres un genio", "orgulloso de ti"]):
-        return "presumido", "¡Gracias! Lo hago con mucho cariño."
-
-    return None, None
-
-def es_tema_navidad(t):
-    return any(w in t for w in [
-        "navidad", "villancico", "santa", "papá noel", "papa noel",
-        "árbol de navidad", "arbol de navidad", "cuento navideño",
-        "historia navideña", "cuento de navidad", "historia de navidad"
-    ])
 
 def es_negacion_de_comando(texto):
     t = texto.lower().strip()
-
     negadores = [
         "no quiero", "no me digas", "no me des", "no pongas", "no actives",
         "no hagas", "no repartas", "no me cuentes", "no me pongas",
@@ -489,37 +332,24 @@ def es_negacion_de_comando(texto):
     ]
     if not any(n in t for n in negadores) and not t.startswith("no "):
         return None
-
     comandos = {
         "clima": "Entendido, no te digo el clima.",
         "tiempo": "Entendido, no te digo el clima.",
         "navidad": "Está bien, no activo el modo Navidad.",
         "fiesta": "Está bien, no activo el modo fiesta.",
         "bebe": "Está bien, no activo el modo bebé.",
-        "chiste": "Está bien, no te cuento chistes ahora.",
-        "adivinanza": "Está bien, no te digo adivinanzas ahora.",
-        "cuento": "Está bien, no te cuento un cuento ahora.",
         "tarea": "Está bien, no reparto tareas ahora.",
         "quehacer": "Está bien, no reparto tareas ahora.",
         "temporizador": "Está bien, no pongo temporizador.",
-        "concentración": "Está bien, no activo modo concentración.",
-        "pista": "Está bien, no suelto pistas ahora.",
         "lista": "Entendido, no toco la lista.",
-        "feriado": "Entendido, no te digo feriados.",
-        "festividad": "Entendido, no te digo festividades.",
         "sorteo": "Entendido, no hago sorteo.",
         "sortea": "Entendido, no hago sorteo."
     }
-
     for clave, respuesta in comandos.items():
         if clave in t:
             return respuesta
-
     return None
 
-# ==========================================
-# RUTAS
-# ==========================================
 @app.get("/", response_class=HTMLResponse)
 def leer_cara():
     with open("index.html", "r", encoding="utf-8") as f:
@@ -537,6 +367,26 @@ def get_sw():
 def get_icon():
     return FileResponse("icono.png", media_type="image/png")
 
+@app.get("/debug_firebase")
+def debug_firebase():
+    info = {
+        "firebase_listo": firebase_listo,
+        "firebase_error": firebase_error,
+        "tiene_b64": bool(os.environ.get("FIREBASE_CREDENTIALS_B64", "")),
+        "tiene_json": bool(os.environ.get("FIREBASE_CREDENTIALS", "")),
+        "apps_inicializadas": list(firebase_admin._apps.keys()) if hasattr(firebase_admin, "_apps") else []
+    }
+    if firebase_listo:
+        try:
+            ref = db.reference("familia")
+            datos = ref.get()
+            info["lectura_familia_ok"] = True
+            info["miembros_en_db"] = len(datos) if datos else 0
+        except Exception as e:
+            info["lectura_familia_ok"] = False
+            info["error_lectura"] = str(e)
+    return info
+
 @app.post("/preguntar")
 def preguntar(p: Pregunta):
     global LISTA_COMPRAS
@@ -544,34 +394,25 @@ def preguntar(p: Pregunta):
     texto = p.texto.strip()
     t = texto.lower()
 
-    # 0. Comandos para callar / detener
+    # 0. Comandos de sistema / UI
     if any(k in t for k in ["cállate", "callate", "silencio", "para de hablar", "detente", "basta titi"]):
         return {"respuesta": "", "emocion": "normal", "detener": True}
 
-    # 0.1 Emergencias
     if any(k in t for k in ["urgente", "emergencia", "auxilio", "necesito ayuda"]):
         return {"respuesta": "¡Alerta enviada! Ya avisé a la familia. Estoy en modo vigía.", "emocion": "alerta"}
 
-    # 0.2 HORARIO: sueño profundo 1 AM - 6 AM
     hora_actual = ahora_bo().hour
     if 1 <= hora_actual < 6:
         despierto_por_llamado = any(k in t for k in ["titi", "t1t1", "despierta", "despiertate"])
         if not despierto_por_llamado:
             return {"respuesta": "Zzz... estoy durmiendo. Dime Titi si me necesitas.", "emocion": "dormido"}
 
-    # 0.3 Negaciones
     neg = es_negacion_de_comando(texto)
     if neg:
         agregar_historial(texto, neg)
         return {"respuesta": neg, "emocion": "normal"}
 
-    # 1. Noticias
-    if any(k in t for k in ["noticias", "actualidad", "qué pasa en bolivia", "que pasa en bolivia", "últimas noticias", "ultimas noticias"]):
-        noti = obtener_noticias()
-        agregar_historial(texto, noti)
-        return {"respuesta": noti, "emocion": "normal"}
-
-    # 2. Sorteo familiar
+    # 1. Sorteo y Tareas (acciones estructuradas)
     if any(k in t for k in ["sortea", "sorteo", "saca un nombre", "elige a alguien"]):
         miembros = ["Pogua", "Carlota", "Negra", "Bill", "Flavita", "Gorda", "Bebo", "Abuelo Negro", "Abuela Goyita", "Nachita", "Mia", "Flavia"]
         elegido = random.choice(miembros)
@@ -581,7 +422,6 @@ def preguntar(p: Pregunta):
         elegido = random.choice(["Pogua", "Carlota", "Negra", "Bill", "Flavita"])
         return {"respuesta": f"El sorteo dice: {elegido}.", "emocion": "feliz"}
 
-    # 3. Reparto de tareas del hogar
     if "reparte" in t and ("tarea" in t or "quehacer" in t):
         miembros = ["Pogua", "Carlota", "Negra", "Bill", "Flavita"]
         tareas = ["lavar platos", "barrer", "sacar la basura"]
@@ -591,11 +431,7 @@ def preguntar(p: Pregunta):
         asig = [f"{miembros[i]} le toca {tareas[i]}" for i in range(min(len(miembros), len(tareas)))]
         return {"respuesta": "Hoy toca: " + ", ".join(asig) + ".", "emocion": "feliz"}
 
-    # 4. Pistas del Lore
-    if "pista" in t or "secreto del futuro" in t:
-        return {"respuesta": random.choice(PISTAS_LORE), "emocion": "glitch"}
-
-    # 5. Lista de compras
+    # 2. Lista de compras (acción local)
     if any(k in t for k in ["agrega", "añade", "apunta", "pon"]) and "lista" in t:
         m = re.search(r'(?:agrega|añade|apunta|pon)\s+(.+?)\s+(?:a la lista|en la lista)?$', texto, re.IGNORECASE)
         if m:
@@ -612,83 +448,7 @@ def preguntar(p: Pregunta):
         LISTA_COMPRAS = []
         return {"respuesta": "Listo, lista borrada. Empezamos de nuevo.", "emocion": "normal"}
 
-    # 6. Cumpleaños (con cálculo real de días)
-    if "cumpleaños" in t or "cumple" in t:
-        hoy_md = ahora_bo().strftime("%m-%d")
-        if "hoy" in t:
-            if hoy_md in CUMPLES:
-                return {"respuesta": f"¡Hoy cumple años {', '.join(CUMPLES[hoy_md])}! ¡Felicidades!", "emocion": "fiesta"}
-            return {"respuesta": "Hoy no cumple años nadie de la familia.", "emocion": "normal"}
-
-        # ¿mencionaron a algún miembro?
-        for fecha, nombres in CUMPLES.items():
-            for n in nombres:
-                if n.lower() in t:
-                    if any(k in t for k in ["cuántos", "cuantos", "cuánto", "cuanto", "falta", "faltan", "días", "dias"]):
-                        dias = calcular_dias_hasta_cumple(fecha)
-                        if dias == 0:
-                            return {"respuesta": f"¡Hoy cumple años {n}! ¡Felicidades!", "emocion": "fiesta"}
-                        if dias == 1:
-                            return {"respuesta": f"Falta 1 día para el cumpleaños de {n}.", "emocion": "feliz"}
-                        return {"respuesta": f"Faltan {dias} días para el cumpleaños de {n}.", "emocion": "feliz"}
-                    return {"respuesta": f"{n} cumple el {fecha}. ¡Ya lo tengo apuntado!", "emocion": "feliz"}
-
-        if any(k in t for k in ["cuántos", "cuantos", "falta", "faltan"]):
-            # listar días de todos
-            partes = []
-            for fecha, nombres in CUMPLES.items():
-                dias = calcular_dias_hasta_cumple(fecha)
-                if dias is not None:
-                    partes.append(f"{', '.join(nombres)}: {dias} días ({fecha})")
-            return {"respuesta": "Estos son los días que faltan: " + "; ".join(partes) + ".", "emocion": "feliz"}
-
-        return {
-            "respuesta": "Tenemos cumpleaños el 1 de enero (Abuelo Negro y Negra), 9 de marzo (Goyita), 17 de septiembre (Pogua), 9 de febrero (Gorda), 24 de noviembre (Carlota), 18 de abril (Bill), 21 de julio (Flavita), 31 de julio (Nachita), 2 de octubre (Pablito) y 5 de junio (Bebo).",
-            "emocion": "normal"
-        }
-
-    # 7. Chistes, adivinanzas, cuentos, datos y sorpréndeme
-    if "chiste" in t:
-        return {"respuesta": random.choice(CHISTES), "emocion": "feliz"}
-
-    if "adivinanza" in t:
-        return {"respuesta": random.choice(ADIVINANZAS), "emocion": "pensando"}
-
-    if "cuéntame un cuento" in t or "cuento corto" in t:
-        return {"respuesta": random.choice(CUENTOS_CORTOS), "emocion": "feliz"}
-
-    if "dato curioso" in t:
-        return {"respuesta": random.choice(DATOS_CURIOSOS), "emocion": "presumido"}
-
-    if "sorpréndeme" in t or "sorprendeme" in t:
-        opciones = [
-            ("feliz", random.choice(CHISTES)),
-            ("presumido", random.choice(DATOS_CURIOSOS)),
-            ("pensando", random.choice(ADIVINANZAS)),
-            ("feliz", random.choice(CUENTOS_CORTOS)),
-        ]
-        emoc, resp = random.choice(opciones)
-        return {"respuesta": resp, "emocion": emoc}
-
-    # 8. Villancicos y Navidad
-    if "villancico" in t or ("canta" in t and "navidad" in t):
-        return {"respuesta": random.choice(VILLANCICOS), "emocion": "navidad"}
-
-    if "modo navidad" in t:
-        return {"respuesta": "¡Feliz Navidad, familia!", "emocion": "navidad"}
-
-    # 9. Clima
-    if "clima" in t or "tiempo" in t:
-        return {"respuesta": obtener_clima(), "emocion": "normal"}
-
-    # 10. Ayuda
-    if "qué puedes hacer" in t or "que puedes hacer" in t or t == "ayuda":
-        return {
-            "respuesta": "Puedo recordar cosas de la familia, repartir tareas, hacer sorteos, decir el clima y las noticias del día, contar chistes, adivinanzas y cuentos, cantar villancicos, calcular fechas y responder cualquier pregunta actual que me hagan.",
-            "emocion": "presumido"
-        }
-
-    # 11. Temporizador
+    # 3. Temporizador
     m = re.search(r'temporizador de (\d+) minutos?', t)
     if m:
         mins = int(m.group(1))
@@ -697,7 +457,7 @@ def preguntar(p: Pregunta):
     if "modo concentración" in t or "modo concentracion" in t:
         return {"respuesta": "Modo concentración activado por 25 minutos. ¡A estudiar o trabajar!", "emocion": "normal", "timer": 1500}
 
-    # 12. Modos visuales
+    # 4. Modos visuales / UI
     if "modo fiesta" in t:
         return {"respuesta": "¡Modo fiesta activado! A bailar conmigo.", "emocion": "fiesta"}
 
@@ -707,34 +467,15 @@ def preguntar(p: Pregunta):
     if "pablito" in t or "titito" in t or "modo bebe" in t:
         return {"respuesta": "¡Hola Pablito! Mira, un perrito dice guau. ¿Quieres escuchar más animalitos?", "emocion": "bebe"}
 
-    # 13. Reacciones emocionales locales
-    emoc, resp = analizar_emocion_local(texto)
-    if emoc:
-        agregar_historial(texto, resp)
-        return {"respuesta": resp, "emocion": emoc}
+    if "modo navidad" in t:
+        return {"respuesta": "¡Feliz Navidad, familia!", "emocion": "navidad"}
 
-    # 14. Historia navideña (IA)
-    if ("historia" in t or "cuento" in t) and ("navidad" in t or "navideñ" in t):
-        familia_fb = leer_familia()
-        familia_texto = formatear_familia_para_prompt(familia_fb)
-        prompt = f"""
-        {FAMILIA}
+    if "pista" in t or "secreto del futuro" in t:
+        return {"respuesta": "A veces sueño con un taller lleno de herramientas... y alguien que ríe como ustedes.", "emocion": "glitch"}
 
-        {contexto_temporal()}
-
-        {familia_texto}
-
-        Cuenta una historia navideña tierna y familiar. Decide tú la extensión adecuada (entre 4 y 8 oraciones).
-        NO uses emojis ni asteriscos.
-        Devuelve SOLO JSON válido:
-        {{"respuesta":"...","emocion":"navidad"}}
-        """
-        crudo = pensar_ia(prompt)
-        resp, emoc = parsear_json_ia(crudo, "Había una vez una familia reunida en Navidad...")
-        agregar_historial(texto, resp)
-        return {"respuesta": resp, "emocion": "navidad"}
-
-    # 15. Pregunta general a la IA (con contexto temporal, familia de Firebase y festividades)
+    # ==========================================
+    # 5. TODO LO DEMÁS: PIENSA LA IA CON CONTEXTO REAL
+    # ==========================================
     familia_fb = leer_familia()
     familia_texto = formatear_familia_para_prompt(familia_fb)
 
@@ -750,14 +491,12 @@ def preguntar(p: Pregunta):
     Historial reciente:
     {contexto_historial()}
 
-    Instrucciones de respuesta:
-    - Decide tú mismo la extensión: si la pregunta es simple, responde corto (1-2 oraciones); si pide explicación, detalle o historia, extiéndete con claridad (hasta 5-8 oraciones), sin cortarte artificialmente.
-    - Responde con información concreta y ACTUALIZADA. Si necesitas verificar datos actuales, usa la búsqueda web.
-    - Usa el contexto temporal de arriba y los DATOS DE LA FAMILIA para calcular días faltantes, fechas, edades, etc.
-    - Si los DATOS DE LA FAMILIA ya incluyen "faltan X días para su próximo cumpleaños", usa ese número exacto.
-    - NUNCA uses "soy del futuro" como excusa para no saber algo.
-    - Respeta negaciones: si el usuario dice "no", "no quiero", "no me digas", no ejecutes lo negado y confírmalo.
-    - NO uses emojis, asteriscos ni describas acciones físicas.
+    Instrucciones finales:
+    - Responde con tu personalidad de niño robot (tierno, travieso, sabelotodo, torpe).
+    - Si te piden chiste, adivinanza, cuento, dato curioso, historia navideña, clima o noticias, invéntalo o búscalo según tu criterio, pero hazlo con tu voz de Titi.
+    - Usa la búsqueda web si necesitas información actual (política, noticias, deportes, clima, etc.).
+    - Usa el contexto temporal y los datos de familia para fechas, cumpleaños, edades y feriados.
+    - NO uses emojis ni asteriscos ni descripciones físicas (*sonríe*, etc.).
     - Elige una emoción coherente SOLO de esta lista:
       normal, feliz, sorpresa, amor, enojado, triste, confundido, pensando, guino, presumido, saludo, reverencia, afirmar, negar, inspeccionar, sacudida, baile, tierno, divertido.
 
@@ -769,16 +508,14 @@ def preguntar(p: Pregunta):
     crudo = pensar_ia(prompt)
     resp, emoc = parsear_json_ia(crudo, "Ups, tuve un pequeño cortocircuito. ¿Me repites?")
 
-    if es_tema_navidad(t):
+    if any(w in t for w in ["navidad", "villancico", "cuento navideño", "historia navideña"]):
         emoc = "navidad"
 
     agregar_historial(texto, resp)
     return {"respuesta": resp, "emocion": emoc}
 
-
 # ==========================================
 # DATOS DE LA FAMILIA PARA CARGAR A FIREBASE
-# (¡Al FINAL del archivo, NO dentro de preguntar!)
 # ==========================================
 FAMILIA_COMPLETA = {
     "abuelo_negro": {
@@ -863,7 +600,7 @@ FAMILIA_COMPLETA = {
 @app.get("/init_familia")
 def init_familia():
     if not firebase_listo:
-        return {"ok": False, "error": "Firebase no está conectado"}
+        return {"ok": False, "error": "Firebase no está conectado", "detalle": firebase_error}
     try:
         ref = db.reference("familia")
         ref.set(FAMILIA_COMPLETA)
