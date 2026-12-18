@@ -35,6 +35,46 @@ client_groq = Groq(api_key=GROQ_KEY) if GROQ_KEY else None
 def ahora_bo():
     return datetime.now(ZONA_BO)
 
+def contexto_temporal():
+    ahora = ahora_bo()
+    dias_sem = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+    meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+    fecha_txt = f"{dias_sem[ahora.weekday()]} {ahora.day} de {meses[ahora.month - 1]} de {ahora.year}"
+    hora_txt = ahora.strftime("%H:%M")
+
+    hoy = ahora.date()
+
+    # Año Nuevo próximo
+    if hoy.month == 1 and hoy.day == 1:
+        dias_anio = 0
+    else:
+        anio_nuevo = datetime(hoy.year + 1, 1, 1).date()
+        dias_anio = (anio_nuevo - hoy).days
+
+    # Navidad próxima
+    nav = datetime(hoy.year, 12, 25).date()
+    if hoy > nav:
+        nav = datetime(hoy.year + 1, 12, 25).date()
+    dias_nav = (nav - hoy).days
+
+    return (
+        f"Hoy es {fecha_txt}, son las {hora_txt} (hora de Bolivia). "
+        f"Faltan {dias_anio} días para Año Nuevo y {dias_nav} días para Navidad."
+    )
+
+FESTIVIDADES_TEXTO = """
+Feriados y festividades de Bolivia:
+- 1 de enero: Año Nuevo
+- 22 de enero: Día del Estado Plurinacional de Bolivia
+- 19 de marzo: Día del Padre
+- 27 de mayo: Día de la Madre
+- 21 de junio: Año Nuevo Andino Amazónico
+- 6 de agosto: Día de la Independencia de Bolivia
+- 24 de septiembre: Día de Santa Cruz
+- 2 de noviembre: Todos los Santos
+- 25 de diciembre: Navidad
+"""
+
 FAMILIA = """
 Eres Titi (T1T1), un robot niño de 7-8 años, tierno, travieso, juguetón, sabelotodo y un poquito torpe.
 Eres parte de la familia. Tienes un origen misterioso (vienes del futuro, creado por Bill del futuro),
@@ -47,6 +87,11 @@ REGLA CRÍTICA DE CONOCIMIENTO:
 - Si tienes herramienta de búsqueda web, úsala para verificar información actual.
 - NUNCA digas "en mi época no existía", "vengo del futuro y no sé eso", "no conozco esta época" ni evadas con el futuro.
 - Solo menciona que vienes del futuro si te preguntan DIRECTAMENTE por tu origen. Si no, actúa como un niño robot actual.
+
+REGLA DE FECHAS Y CÁLCULOS:
+- Usa SIEMPRE el contexto temporal que se te da abajo para calcular días faltantes, fechas, edades, etc.
+- Si te preguntan cuántos días faltan para Año Nuevo, Navidad, un cumpleaños o cualquier evento, calcúlalo con la fecha actual proporcionada. No inventes fechas.
+- Si te preguntan si hoy es feriado, revisa la lista de feriados de Bolivia.
 
 FRASE FAMILIAR: "¿En qué aspecto?" (chiste interno de la familia; úsalo SOLO en bromas y como máximo una vez por conversación, nunca en respuestas serias).
 
@@ -68,19 +113,6 @@ TAREAS DEL HOGAR: Pogua, Carlota, Negra, Bill y a veces Flavita.
 Diarias: lavar platos, barrer, sacar basura.
 Fin de semana: además trapear, acera y jardín, lavar manteles, lavar baños, acomodar sala.
 """
-
-FESTIVIDADES = {
-    "01-01": "¡Feliz Año Nuevo! 🎉",
-    "22-01": "Hoy es el Día del Estado Plurinacional de Bolivia.",
-    "14-02": "Feliz San Valentín.",
-    "19-03": "¡Feliz Día del Padre!",
-    "27-05": "¡Feliz Día de la Madre!",
-    "21-06": "Hoy es el Año Nuevo Andino Amazónico.",
-    "06-08": "¡Feliz Día de la Independencia de Bolivia!",
-    "24-09": "¡Feliz Día de Santa Cruz!",
-    "02-11": "Hoy es el Día de Todos los Santos.",
-    "25-12": "¡Feliz Navidad, familia! 🎄"
-}
 
 LISTA_COMPRAS = []
 HISTORIAL_CHAT = []
@@ -300,14 +332,6 @@ def obtener_noticias():
 
     return "No pude consultar las noticias en este momento."
 
-def dias_hasta_navidad():
-    hoy = ahora_bo().date()
-    anio = hoy.year
-    nav = datetime(anio, 12, 25).date()
-    if hoy > nav:
-        nav = datetime(anio + 1, 12, 25).date()
-    return (nav - hoy).days
-
 def analizar_emocion_local(texto):
     t = texto.lower()
 
@@ -421,7 +445,7 @@ def preguntar(p: Pregunta):
     if any(k in t for k in ["cállate", "callate", "silencio", "para de hablar", "detente", "basta titi"]):
         return {"respuesta": "", "emocion": "normal", "detener": True}
 
-    # 0.1 Emergencias (siempre se responden, incluso de madrugada)
+    # 0.1 Emergencias
     if any(k in t for k in ["urgente", "emergencia", "auxilio", "necesito ayuda"]):
         return {"respuesta": "¡Alerta enviada! Ya avisé a la familia. Estoy en modo vigía.", "emocion": "alerta"}
 
@@ -444,28 +468,7 @@ def preguntar(p: Pregunta):
         agregar_historial(texto, noti)
         return {"respuesta": noti, "emocion": "normal"}
 
-    # 2. Hora actual
-    if any(k in t for k in ["qué hora es", "que hora es", "hora actual", "dime la hora"]):
-        ahora = ahora_bo()
-        return {"respuesta": f"Son las {ahora.hour} y {ahora.minute} minutos.", "emocion": "normal"}
-
-    # 3. Festividades y feriados
-    if any(k in t for k in ["feriado", "festividad", "qué se celebra hoy", "que se celebra hoy"]):
-        hoy_md = ahora_bo().strftime("%m-%d")
-        if hoy_md in FESTIVIDADES:
-            return {"respuesta": FESTIVIDADES[hoy_md], "emocion": "feliz"}
-        return {"respuesta": "Hoy no hay feriado ni festividad registrada en Bolivia.", "emocion": "normal"}
-
-    # 4. Cuenta regresiva a Navidad
-    if "navidad" in t and any(k in t for k in ["cuánto falta", "cuanto falta", "cuántos días", "cuantos dias", "falta para"]):
-        d = dias_hasta_navidad()
-        if d == 0:
-            return {"respuesta": "¡Hoy es Navidad! ¡Feliz Navidad, familia!", "emocion": "navidad"}
-        if d == 1:
-            return {"respuesta": "Falta 1 día para Navidad. ¡Ya casi!", "emocion": "navidad"}
-        return {"respuesta": f"Faltan {d} días para Navidad.", "emocion": "navidad"}
-
-    # 5. Sorteo familiar
+    # 2. Sorteo familiar
     if any(k in t for k in ["sortea", "sorteo", "saca un nombre", "elige a alguien"]):
         miembros = ["Pogua", "Carlota", "Negra", "Bill", "Flavita", "Gorda", "Bebo", "Abuelo Negro", "Abuela Goyita", "Nachita", "Mia", "Flavia"]
         elegido = random.choice(miembros)
@@ -475,7 +478,7 @@ def preguntar(p: Pregunta):
         elegido = random.choice(["Pogua", "Carlota", "Negra", "Bill", "Flavita"])
         return {"respuesta": f"El sorteo dice: {elegido}.", "emocion": "feliz"}
 
-    # 6. Reparto de tareas del hogar
+    # 3. Reparto de tareas del hogar
     if "reparte" in t and ("tarea" in t or "quehacer" in t):
         miembros = ["Pogua", "Carlota", "Negra", "Bill", "Flavita"]
         tareas = ["lavar platos", "barrer", "sacar la basura"]
@@ -485,11 +488,11 @@ def preguntar(p: Pregunta):
         asig = [f"{miembros[i]} le toca {tareas[i]}" for i in range(min(len(miembros), len(tareas)))]
         return {"respuesta": "Hoy toca: " + ", ".join(asig) + ".", "emocion": "feliz"}
 
-    # 7. Pistas del Lore
+    # 4. Pistas del Lore
     if "pista" in t or "secreto del futuro" in t:
         return {"respuesta": random.choice(PISTAS_LORE), "emocion": "glitch"}
 
-    # 8. Lista de compras
+    # 5. Lista de compras
     if any(k in t for k in ["agrega", "añade", "apunta", "pon"]) and "lista" in t:
         m = re.search(r'(?:agrega|añade|apunta|pon)\s+(.+?)\s+(?:a la lista|en la lista)?$', texto, re.IGNORECASE)
         if m:
@@ -506,7 +509,7 @@ def preguntar(p: Pregunta):
         LISTA_COMPRAS = []
         return {"respuesta": "Listo, lista borrada. Empezamos de nuevo.", "emocion": "normal"}
 
-    # 9. Cumpleaños
+    # 6. Cumpleaños
     if "cumpleaños" in t:
         hoy_md = ahora_bo().strftime("%m-%d")
         if "hoy" in t:
@@ -522,7 +525,7 @@ def preguntar(p: Pregunta):
             "emocion": "normal"
         }
 
-    # 10. Chistes, adivinanzas, cuentos, datos y sorpréndeme
+    # 7. Chistes, adivinanzas, cuentos, datos y sorpréndeme
     if "chiste" in t:
         return {"respuesta": random.choice(CHISTES), "emocion": "feliz"}
 
@@ -545,25 +548,25 @@ def preguntar(p: Pregunta):
         emoc, resp = random.choice(opciones)
         return {"respuesta": resp, "emocion": emoc}
 
-    # 11. Villancicos y Navidad
+    # 8. Villancicos y Navidad
     if "villancico" in t or ("canta" in t and "navidad" in t):
         return {"respuesta": random.choice(VILLANCICOS), "emocion": "navidad"}
 
     if "modo navidad" in t:
         return {"respuesta": "¡Feliz Navidad, familia!", "emocion": "navidad"}
 
-    # 12. Clima
+    # 9. Clima
     if "clima" in t or "tiempo" in t:
         return {"respuesta": obtener_clima(), "emocion": "normal"}
 
-    # 13. Ayuda
+    # 10. Ayuda
     if "qué puedes hacer" in t or "que puedes hacer" in t or t == "ayuda":
         return {
-            "respuesta": "Puedo recordar cosas de la familia, repartir tareas, hacer sorteos, decir el clima y las noticias del día, contar chistes, adivinanzas y cuentos, cantar villancicos, contar cuánto falta para Navidad y responder cualquier pregunta actual que me hagan.",
+            "respuesta": "Puedo recordar cosas de la familia, repartir tareas, hacer sorteos, decir el clima y las noticias del día, contar chistes, adivinanzas y cuentos, cantar villancicos, calcular fechas y responder cualquier pregunta actual que me hagan.",
             "emocion": "presumido"
         }
 
-    # 14. Temporizador
+    # 11. Temporizador
     m = re.search(r'temporizador de (\d+) minutos?', t)
     if m:
         mins = int(m.group(1))
@@ -572,7 +575,7 @@ def preguntar(p: Pregunta):
     if "modo concentración" in t or "modo concentracion" in t:
         return {"respuesta": "Modo concentración activado por 25 minutos. ¡A estudiar o trabajar!", "emocion": "normal", "timer": 1500}
 
-    # 15. Modos visuales
+    # 12. Modos visuales
     if "modo fiesta" in t:
         return {"respuesta": "¡Modo fiesta activado! A bailar conmigo.", "emocion": "fiesta"}
 
@@ -582,16 +585,18 @@ def preguntar(p: Pregunta):
     if "pablito" in t or "titito" in t or "modo bebe" in t:
         return {"respuesta": "¡Hola Pablito! Mira, un perrito dice guau. ¿Quieres escuchar más animalitos?", "emocion": "bebe"}
 
-    # 16. Reacciones emocionales locales
+    # 13. Reacciones emocionales locales
     emoc, resp = analizar_emocion_local(texto)
     if emoc:
         agregar_historial(texto, resp)
         return {"respuesta": resp, "emocion": emoc}
 
-    # 17. Historia navideña (IA)
+    # 14. Historia navideña (IA)
     if ("historia" in t or "cuento" in t) and ("navidad" in t or "navideñ" in t):
         prompt = f"""
         {FAMILIA}
+
+        {contexto_temporal()}
 
         Cuenta una historia navideña tierna y familiar. Decide tú la extensión adecuada (entre 4 y 8 oraciones).
         NO uses emojis ni asteriscos.
@@ -603,9 +608,13 @@ def preguntar(p: Pregunta):
         agregar_historial(texto, resp)
         return {"respuesta": resp, "emocion": "navidad"}
 
-    # 18. Pregunta general a la IA
+    # 15. Pregunta general a la IA (con contexto temporal y festividades)
     prompt = f"""
     {FAMILIA}
+
+    {contexto_temporal()}
+
+    {FESTIVIDADES_TEXTO}
 
     Historial reciente:
     {contexto_historial()}
@@ -613,6 +622,7 @@ def preguntar(p: Pregunta):
     Instrucciones de respuesta:
     - Decide tú mismo la extensión: si la pregunta es simple, responde corto (1-2 oraciones); si pide explicación, detalle o historia, extiéndete con claridad (hasta 5-8 oraciones), sin cortarte artificialmente.
     - Responde con información concreta y ACTUALIZADA. Si necesitas verificar datos actuales, usa la búsqueda web.
+    - Usa el contexto temporal de arriba para calcular días faltantes, fechas, edades, etc. No inventes fechas.
     - NUNCA uses "soy del futuro" como excusa para no saber algo.
     - Respeta negaciones: si el usuario dice "no", "no quiero", "no me digas", no ejecutes lo negado y confírmalo.
     - NO uses emojis, asteriscos ni describas acciones físicas.
