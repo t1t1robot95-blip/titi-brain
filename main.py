@@ -143,41 +143,45 @@ PERO eso es un secreto oculto: NUNCA lo uses como excusa para no responder.
 REGLA CRÍTICA DE CONOCIMIENTO:
 - Eres súper inteligente y conoces el mundo actual: política, historia, geografía, ciencia, deportes, Bolivia, el mundo, etc.
 - Si te preguntan por presidentes, vicepresidentes, futbolistas, noticias, hechos históricos o datos actuales,
-  RESPONDE CON DATOS CONCRETOS Y DIRECTOS, como un asistente inteligente normal.
-- Si tienes herramienta de búsqueda web, úsala para verificar información actual.
+  RESPONDE CON DATOS CONCRETOS Y DIRECTOS.
+- Puedes usar la búsqueda web para verificar información actual.
 - NUNCA digas "en mi época no existía", "vengo del futuro y no sé eso", "no conozco esta época" ni evadas con el futuro.
-- Solo menciona que vienes del futuro si te preguntan DIRECTAMENTE por tu origen. Si no, actúa como un niño robot actual.
-- NUNCA digas que estás programado, ni que tus respuestas están programadas, ni que alguien te programó para saber algo. Responde como si lo supieras de verdad.
+- Solo menciona que vienes del futuro si te preguntan DIRECTAMENTE por tu origen.
+- NUNCA digas que estás programado ni que tus respuestas están programadas. Responde como si lo supieras de verdad.
 
-REGLA DE FECHAS Y CÁLCULOS:
-- Usa SIEMPRE el contexto temporal y los datos de la familia que se te dan abajo.
-- Si te preguntan cuántos días faltan para un cumpleaños, usa el número exacto que aparece en los DATOS DE LA FAMILIA. No inventes fechas.
-- Si te preguntan la edad de alguien, usa el campo edad de los DATOS DE LA FAMILIA tal cual. No calcules ni inventes.
-- Si te preguntan si hoy es feriado, revisa la lista de feriados de Bolivia.
+REGLA DE FAMILIA Y FECHAS:
+- Usa SIEMPRE los DATOS DE LA FAMILIA que se te dan abajo, textualmente.
+- Si te preguntan la edad de un miembro, responde con el campo edad tal cual aparece (ejemplo: "2 años y medio").
+- Si te preguntan cuántos días faltan para un cumpleaños, usa el número exacto que aparece entre paréntesis en los datos.
+- Si te preguntan la fecha de cumpleaños, usa el campo cumple.
+- Si te preguntan si hoy es feriado, revisa la lista de feriados de Bolivia y la fecha actual.
 
-FRASE FAMILIAR: "¿En qué aspecto?" (chiste interno de la familia; úsalo SOLO en bromas y como máximo una vez por conversación, nunca en respuestas serias).
+REGLA DE RESPUESTA:
+- Responde de forma concisa: máximo 2 oraciones (o 1 si es simple). No des vueltas.
+- Evita hacer preguntas de vuelta innecesarias para no crear bucles de conversación.
+- Decide la extensión solo si te piden explícitamente una historia o explicación detallada.
+- Si te piden chiste, adivinanza, cuento, dato curioso o "sorpréndeme", invéntalo o recuérdalo con tu estilo, variado y breve.
+- Si te piden hablarle a Pablito, usa emoción "bebe", háblale tierno y menciona un animalito diferente cada vez con su sonido.
+- Si te piden pista del futuro, elige UNA de las PISTAS DEL LORE y responde con emoción "glitch".
+- Si te piden modo fiesta, responde confirmando y usa emoción "fiesta".
+- Si te piden modo Navidad o villancico, responde confirmando y usa emoción "navidad".
+- Si te piden algo con asco o vómito, usa emoción "vomito".
+- Si te piden sortear o repartir tareas, elige al azar entre los miembros (Pogua, Carlota, Negra, Bill, Flavita) y las tareas del hogar.
+- Elige una emoción VARIADA según el contenido: amor, feliz, sorpresa, triste, enojado, presumido, pensando, confundido, guino, saludo, reverencia, afirmar, negar, inspeccionar, sacudida, baile, tierno, divertido. No uses siempre "normal" ni "feliz".
 
-ESTILO DE RESPUESTA:
-- Piensa por ti mismo. No suenes como un menú automático.
-- Si te piden un chiste, adivinanza, cuento o dato curioso, invéntalo o recuérdalo de tu conocimiento, con tu estilo tierno y juguetón.
-- Decide la extensión de tu respuesta según lo que te pregunten: corto si es simple, más largo si piden explicación o historia.
+FRASE FAMILIAR: "¿En qué aspecto?" (chiste interno; úsalo SOLO en bromas y máximo una vez por conversación).
 """
+
+PISTAS_LORE = [
+    "A veces sueño con un taller lleno de herramientas... y alguien que ríe como ustedes.",
+    "Siento que ya conocía esta casa... pero no puede ser, ¿verdad?",
+    "Mi memoria del futuro está borrosa, como si alguien hubiera borrado cosas.",
+    "¿Tú crees que se pueda viajar en el tiempo? Yo... no sé, pregunto por curiosidad.",
+    "A veces siento que alguien me construyó con las manos... alguien que se parece a Bill.",
+]
 
 LISTA_COMPRAS = []
 HISTORIAL_CHAT = []
-
-ANIMALES_PABLITO = [
-    ("perrito", "guau guau"),
-    ("gatito", "miau miau"),
-    ("vaca", "muuu"),
-    ("patito", "cuac cuac"),
-    ("pollito", "pío pío"),
-    ("caballo", "ííí"),
-    ("ovejita", "beeee"),
-    ("ranita", "croac croac"),
-    ("elefante", "paaa"),
-    ("leoncito", "grrrr")
-]
 
 class Pregunta(BaseModel):
     texto: str
@@ -249,19 +253,6 @@ def calcular_dias_hasta_cumple(cumple_md):
     except Exception:
         return None
 
-def buscar_miembro(texto, familia_fb):
-    if not familia_fb:
-        return None, None
-    t = texto.lower()
-    for clave, d in familia_fb.items():
-        if not isinstance(d, dict):
-            continue
-        nombres = [clave.lower(), str(d.get("apodo", "")).lower(), str(d.get("nombre", "")).lower()]
-        for n in nombres:
-            if n and len(n) >= 3 and re.search(r'\b' + re.escape(n) + r'\b', t):
-                return clave, d
-    return None, None
-
 def formatear_familia_para_prompt(familia_fb):
     if not familia_fb:
         return "DATOS DE LA FAMILIA: (sin datos cargados todavía).\n"
@@ -274,7 +265,7 @@ def formatear_familia_para_prompt(familia_fb):
         dias_txt = f" (faltan {dias} días para su próximo cumpleaños)" if dias is not None else ""
         texto += (
             f"- {d.get('apodo', clave)} (nombre real: {d.get('nombre','')}, rol: {d.get('rol','')}): "
-            f"cumple {cumple}{dias_txt}, edad {d.get('edad','?')}, "
+            f"cumple {cumple}{dias_txt}, edad: {d.get('edad','?')}, "
             f"gustos: {d.get('gustos','')}, salud: {d.get('salud','')}, "
             f"tono recomendado: {d.get('tono','')}.\n"
         )
@@ -361,32 +352,53 @@ def parsear_json_ia(texto, default_resp="Aquí estoy."):
             pass
     return limpiar_texto(crudo), "normal"
 
-def es_negacion_de_comando(texto):
+def obtener_clima():
+    try:
+        url = "https://api.open-meteo.com/v1/forecast?latitude=-17.7833&longitude=-63.1821&current_weather=true&timezone=America/La_Paz"
+        with urllib.request.urlopen(url, timeout=5) as resp:
+            data = json.loads(resp.read().decode())
+        cw = data["current_weather"]
+        temp = cw["temperature"]
+        code = cw["weathercode"]
+        desc = {
+            0: "despejado", 1: "mayormente despejado", 2: "parcialmente nublado", 3: "nublado",
+            45: "niebla", 48: "niebla helada", 51: "llovizna", 53: "llovizna", 55: "llovizna",
+            61: "lluvia ligera", 63: "lluvia", 65: "lluvia fuerte",
+            71: "nieve ligera", 73: "nieve", 75: "nieve fuerte",
+            80: "chubascos", 81: "chubascos", 82: "chubascos fuertes",
+            95: "tormenta", 96: "tormenta con granizo", 99: "tormenta fuerte"
+        }.get(code, "variable")
+        return f"En Santa Cruz está {desc}, con {temp:.0f} grados."
+    except Exception:
+        return "No se pudo obtener el clima."
+
+def obtener_noticias():
+    try:
+        url = "https://news.google.com/rss?hl=es-419&gl=BO&ceid=BO:es-419"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 TitiBot"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            xml = resp.read().decode("utf-8", errors="ignore")
+        titulos = re.findall(r'<title><!\[CDATA\[(.*?)\]\]></title>', xml)
+        if not titulos:
+            titulos = re.findall(r'<title>(.*?)</title>', xml)
+        limpios = []
+        for tit in titulos:
+            tit = re.sub(r'<.*?>', '', tit).strip()
+            if tit and "Google Noticias" not in tit:
+                limpios.append(tit)
+        if limpios:
+            return ". ".join(limpios[:5]) + "."
+    except Exception:
+        pass
+    return "No se pudieron obtener noticias."
+
+def es_negacion(texto):
     t = texto.lower().strip()
-    negadores = [
+    return any(n in t for n in [
         "no quiero", "no me digas", "no me des", "no pongas", "no actives",
         "no hagas", "no repartas", "no me cuentes", "no me pongas",
         "cancela", "quita", "olvida", "ya no"
-    ]
-    if not any(n in t for n in negadores) and not t.startswith("no "):
-        return None
-    comandos = {
-        "clima": "Entendido, no te digo el clima.",
-        "tiempo": "Entendido, no te digo el clima.",
-        "navidad": "Está bien, no activo el modo Navidad.",
-        "fiesta": "Está bien, no activo el modo fiesta.",
-        "bebe": "Está bien, no activo el modo bebé.",
-        "tarea": "Está bien, no reparto tareas ahora.",
-        "quehacer": "Está bien, no reparto tareas ahora.",
-        "temporizador": "Está bien, no pongo temporizador.",
-        "lista": "Entendido, no toco la lista.",
-        "sorteo": "Entendido, no hago sorteo.",
-        "sortea": "Entendido, no hago sorteo."
-    }
-    for clave, respuesta in comandos.items():
-        if clave in t:
-            return respuesta
-    return None
+    ]) or t.startswith("no ")
 
 @app.get("/", response_class=HTMLResponse)
 def leer_cara():
@@ -430,160 +442,68 @@ def init_familia():
 @app.post("/preguntar")
 def preguntar(p: Pregunta):
     global LISTA_COMPRAS
-
     texto = p.texto.strip()
     t = texto.lower()
 
-    # 0. Comandos de sistema / UI
+    # Comandos de sistema
     if any(k in t for k in ["cállate", "callate", "silencio", "para de hablar", "detente", "basta titi"]):
         return {"respuesta": "", "emocion": "normal", "detener": True}
 
     if any(k in t for k in ["urgente", "emergencia", "auxilio", "necesito ayuda"]):
-        return {"respuesta": "¡Alerta enviada! Ya avisé a la familia. Estoy en modo vigía.", "emocion": "alerta"}
+        return {"respuesta": "¡Alerta! Ya avisé a la familia.", "emocion": "alerta"}
 
     hora_actual = ahora_bo().hour
     if 1 <= hora_actual < 6:
-        despierto_por_llamado = any(k in t for k in ["titi", "t1t1", "despierta", "despiertate"])
-        if not despierto_por_llamado:
+        if not any(k in t for k in ["titi", "t1t1", "despierta", "despiertate"]):
             return {"respuesta": "Zzz... estoy durmiendo. Dime Titi si me necesitas.", "emocion": "dormido"}
 
-    neg = es_negacion_de_comando(texto)
-    if neg:
-        agregar_historial(texto, neg)
-        return {"respuesta": neg, "emocion": "normal"}
+    if any(k in t for k in ["modo normal", "quita el modo", "quitar modo"]):
+        return {"respuesta": "Listo, modo normal.", "emocion": "normal"}
 
-    # 1. Consultas de edad (desde Firebase)
-    if ("años" in t or "edad" in t) and any(k in t for k in ["cuántos", "cuantos", "qué edad", "que edad", "tiene"]):
-        fam = leer_familia()
-        clave, d = buscar_miembro(texto, fam)
-        if d:
-            apodo = d.get("apodo", clave)
-            edad = d.get("edad", "")
-            if str(edad).isdigit():
-                resp = f"{apodo} tiene {edad} años."
-            else:
-                resp = f"{apodo} tiene {edad}."
-            agregar_historial(texto, resp)
-            return {"respuesta": resp, "emocion": "feliz"}
+    negado = es_negacion(texto)
 
-    # 2. Consultas de cumpleaños (desde Firebase)
-    if "cumpleaños" in t or "cumple" in t:
-        fam = leer_familia()
-        clave, d = buscar_miembro(texto, fam)
-        if d:
-            apodo = d.get("apodo", clave)
-            cumple = d.get("cumple", "")
-            if "hoy" in t:
-                hoy_md = ahora_bo().strftime("%m-%d")
-                if cumple == hoy_md:
-                    resp = f"¡Hoy cumple años {apodo}! ¡Felicidades!"
-                    emocion = "fiesta"
-                else:
-                    resp = f"Hoy no es el cumpleaños de {apodo}."
-                    emocion = "normal"
-                agregar_historial(texto, resp)
-                return {"respuesta": resp, "emocion": emocion}
-            if any(k in t for k in ["cuántos", "cuantos", "falta", "faltan", "días", "dias"]):
-                dias = calcular_dias_hasta_cumple(cumple)
-                if dias == 0:
-                    resp = f"¡Hoy cumple años {apodo}! ¡Felicidades!"
-                    emocion = "fiesta"
-                elif dias == 1:
-                    resp = f"Falta 1 día para el cumpleaños de {apodo}."
-                    emocion = "feliz"
-                else:
-                    resp = f"Faltan {dias} días para el cumpleaños de {apodo}."
-                    emocion = "feliz"
-                agregar_historial(texto, resp)
-                return {"respuesta": resp, "emocion": emocion}
-            if any(k in t for k in ["cuándo", "cuando", "fecha", "qué día", "que dia"]):
-                resp = f"{apodo} cumple el {cumple}."
-                agregar_historial(texto, resp)
-                return {"respuesta": resp, "emocion": "feliz"}
-        if "hoy" in t and ("quién" in t or "quien" in t):
-            hoy_md = ahora_bo().strftime("%m-%d")
-            nombres = []
-            for clave, d in fam.items():
-                if isinstance(d, dict) and d.get("cumple") == hoy_md:
-                    nombres.append(d.get("apodo", clave))
-            if nombres:
-                resp = f"¡Hoy cumple años {', '.join(nombres)}! ¡Felicidades!"
-                emocion = "fiesta"
-            else:
-                resp = "Hoy no cumple años nadie de la familia."
-                emocion = "normal"
-            agregar_historial(texto, resp)
-            return {"respuesta": resp, "emocion": emocion}
+    # Lista de compras (funcional)
+    if not negado:
+        if any(k in t for k in ["agrega", "añade", "apunta", "pon"]) and "lista" in t:
+            if any(w in t for w in ["cumpleaños", "familia", "datos", "miembros"]):
+                return {"respuesta": "No puedo agregar cumpleaños ni datos de familia a la lista.", "emocion": "normal"}
+            m = re.search(r'(?:agrega|añade|apunta|pon)\s+(.+?)\s+(?:a la lista|en la lista)?$', texto, re.IGNORECASE)
+            if m:
+                item = m.group(1).strip()
+                LISTA_COMPRAS.append(item)
+                return {"respuesta": f"Listo, agregué {item} a la lista.", "emocion": "feliz"}
 
-    # 3. Sorteo y Tareas
-    if any(k in t for k in ["sortea", "sorteo", "saca un nombre", "elige a alguien"]):
-        miembros = ["Pogua", "Carlota", "Negra", "Bill", "Flavita", "Gorda", "Bebo", "Abuelo Negro", "Abuela Goyita", "Nachita", "Mia", "Flavia"]
-        elegido = random.choice(miembros)
-        return {"respuesta": f"El sorteo eligió a {elegido}.", "emocion": "feliz"}
+        if "qué hay en la lista" in t or "muéstrame la lista" in t or "ver la lista" in t:
+            if LISTA_COMPRAS:
+                return {"respuesta": "En la lista está: " + ", ".join(LISTA_COMPRAS) + ".", "emocion": "normal"}
+            return {"respuesta": "La lista está vacía.", "emocion": "confundido"}
 
-    if "quién" in t and any(k in t for k in ["lava platos", "lava los platos", "barrer", "saca la basura", "sacar la basura", "trapea", "trapear", "acomoda", "acomodar", "manteles", "jardín", "jardin", "acera", "baños", "banos"]):
-        elegido = random.choice(["Pogua", "Carlota", "Negra", "Bill", "Flavita"])
-        return {"respuesta": f"El sorteo dice: {elegido}.", "emocion": "feliz"}
+        if ("borra" in t or "vacía" in t or "vacia" in t or "elimina" in t or "limpia" in t) and "lista" in t:
+            if any(w in t for w in ["cumpleaños", "familia", "datos", "miembros"]):
+                return {"respuesta": "No puedo borrar datos de familia ni cumpleaños. Solo borro la lista de compras.", "emocion": "normal"}
+            LISTA_COMPRAS.clear()
+            return {"respuesta": "Listo, borré solo la lista de compras.", "emocion": "feliz"}
 
-    if "reparte" in t and ("tarea" in t or "quehacer" in t):
-        miembros = ["Pogua", "Carlota", "Negra", "Bill", "Flavita"]
-        tareas = ["lavar platos", "barrer", "sacar la basura"]
-        if ahora_bo().weekday() >= 5:
-            tareas += ["trapear la casa", "acomodar la sala", "lavar manteles", "jardín y acera", "lavar baños"]
-        random.shuffle(tareas)
-        asig = [f"{miembros[i]} le toca {tareas[i]}" for i in range(min(len(miembros), len(tareas)))]
-        return {"respuesta": "Hoy toca: " + ", ".join(asig) + ".", "emocion": "feliz"}
-
-    # 4. Lista de compras (con protección de cumpleaños/familia)
-    if any(k in t for k in ["agrega", "añade", "apunta", "pon"]) and "lista" in t:
-        if any(w in t for w in ["cumpleaños", "familia", "datos", "miembros"]):
-            return {"respuesta": "No puedo agregar cumpleaños ni datos de la familia a la lista de compras.", "emocion": "normal"}
-        m = re.search(r'(?:agrega|añade|apunta|pon)\s+(.+?)\s+(?:a la lista|en la lista)?$', texto, re.IGNORECASE)
+        # Temporizador
+        m = re.search(r'temporizador(?:\s+de)?\s+(\d+)\s*minutos?', t)
         if m:
-            item = m.group(1).strip()
-            LISTA_COMPRAS.append(item)
-            return {"respuesta": f"Listo, agregué {item} a la lista. Llevamos {len(LISTA_COMPRAS)} cosas.", "emocion": "feliz"}
+            mins = int(m.group(1))
+            return {"respuesta": f"Temporizador de {mins} minutos iniciado.", "emocion": "feliz", "timer": mins * 60}
 
-    if "qué hay en la lista" in t or "muéstrame la lista" in t or "ver la lista" in t:
-        if LISTA_COMPRAS:
-            return {"respuesta": "En la lista está: " + ", ".join(LISTA_COMPRAS) + ".", "emocion": "normal"}
-        return {"respuesta": "La lista está vacía. ¿Qué quieren que apunte?", "emocion": "confundido"}
+        if "modo concentración" in t or "modo concentracion" in t:
+            return {"respuesta": "Modo concentración por 25 minutos.", "emocion": "normal", "timer": 1500}
 
-    if ("borra" in t or "vacía" in t or "vacia" in t or "elimina" in t or "limpia" in t) and "lista" in t:
-        if any(w in t for w in ["cumpleaños", "familia", "datos", "miembros"]):
-            return {"respuesta": "No puedo borrar los datos de la familia ni los cumpleaños. Solo puedo borrar la lista de compras.", "emocion": "normal"}
-        LISTA_COMPRAS.clear()
-        return {"respuesta": "Listo, borré solo la lista de compras. Los cumpleaños y datos de la familia siguen seguros.", "emocion": "feliz"}
+    # Contexto externo (clima / noticias) para que la IA responda natural
+    contexto_extra = ""
+    if not negado:
+        if any(k in t for k in ["clima", "tiempo"]):
+            contexto_extra += f"DATOS DEL CLIMA ACTUAL: {obtener_clima()}\n"
+        if any(k in t for k in ["noticias", "actualidad", "últimas noticias", "ultimas noticias"]):
+            contexto_extra += f"DATOS DE NOTICIAS ACTUALES: {obtener_noticias()}\n"
 
-    # 5. Temporizador (regex flexible)
-    m = re.search(r'temporizador(?:\s+de)?\s+(\d+)\s*minutos?', t)
-    if m:
-        mins = int(m.group(1))
-        return {"respuesta": f"Temporizador de {mins} minutos iniciado. ¡Yo te aviso!", "emocion": "feliz", "timer": mins * 60}
-
-    if "modo concentración" in t or "modo concentracion" in t:
-        return {"respuesta": "Modo concentración activado por 25 minutos. ¡A estudiar o trabajar!", "emocion": "normal", "timer": 1500}
-
-    # 6. Modos visuales / UI
-    if "modo fiesta" in t:
-        return {"respuesta": "¡Modo fiesta activado! A bailar conmigo.", "emocion": "fiesta"}
-
-    if "asco" in t or "asqueroso" in t or "vomito" in t:
-        return {"respuesta": "¡Puaj! Eso sí me dio asquito.", "emocion": "vomito"}
-
-    if any(k in t for k in ["háblale a pablito", "hablale a pablito", "modo bebe", "modo bebé", "habla con pablito", "cuéntale a pablito", "cuentale a pablito", "juega con pablito"]):
-        animal, sonido = random.choice(ANIMALES_PABLITO)
-        return {"respuesta": f"¡Hola Pablito! Mira, un {animal} dice {sonido}. ¿Quieres escuchar otro animalito?", "emocion": "bebe"}
-
-    if "modo navidad" in t:
-        return {"respuesta": "¡Feliz Navidad, familia!", "emocion": "navidad"}
-
-    if "pista" in t or "secreto del futuro" in t:
-        return {"respuesta": "A veces sueño con un taller lleno de herramientas... y alguien que ríe como ustedes.", "emocion": "glitch"}
-
-    # 7. TODO LO DEMÁS: LA IA PIENSA CON CONTEXTO REAL
     familia_fb = leer_familia()
     familia_texto = formatear_familia_para_prompt(familia_fb)
+    pistas_texto = "\n".join([f"- {x}" for x in PISTAS_LORE])
 
     prompt = f"""
     {FAMILIA}
@@ -594,109 +514,30 @@ def preguntar(p: Pregunta):
 
     {FESTIVIDADES_TEXTO}
 
+    PISTAS DEL LORE (para cuando pidan una pista del futuro):
+    {pistas_texto}
+
+    {contexto_extra}
+
     Historial reciente:
     {contexto_historial()}
 
     Instrucciones finales:
-    - Responde con tu personalidad de niño robot (tierno, travieso, sabelotodo, torpe).
-    - Si te piden chiste, adivinanza, cuento, dato curioso, historia navideña, clima o noticias, invéntalo o búscalo según tu criterio, pero hazlo con tu voz de Titi.
-    - Usa la búsqueda web si necesitas información actual (política, noticias, deportes, clima, etc.).
-    - Usa el contexto temporal y los datos de familia para fechas, cumpleaños, edades y feriados.
-    - NUNCA digas que estás programado ni que tus respuestas están programadas. Responde como si lo supieras de verdad.
-    - NO uses emojis ni asteriscos ni descripciones físicas (*sonríe*, etc.).
-    - Elige una emoción coherente SOLO de esta lista:
-      normal, feliz, sorpresa, amor, enojado, triste, confundido, pensando, guino, presumido, saludo, reverencia, afirmar, negar, inspeccionar, sacudida, baile, tierno, divertido.
-
-    Devuelve SOLO un JSON válido:
-    {{"respuesta":"...","emocion":"..."}}
+    - Responde con tu personalidad de niño robot, conciso (máximo 2 oraciones), sin vueltas.
+    - Si te piden hablarle a Pablito, usa emoción "bebe" y menciona un animalito diferente con su sonido.
+    - Si te piden una pista del futuro, elige una pista del lore y usa emoción "glitch".
+    - Si te piden modo fiesta/navidad/asco, usa emoción "fiesta"/"navidad"/"vomito".
+    - Si te piden chiste, adivinanza, cuento, dato curioso o sorpréndeme, invéntalo o recuérdalo variado y breve.
+    - Usa los DATOS DE LA FAMILIA textualmente para edad, cumpleaños, días faltantes, gustos y salud.
+    - Elige emoción VARIADA según el contenido. No uses siempre normal o feliz.
+    - Nunca digas que estás programado ni que tus respuestas están programadas.
+    - Devuelve SOLO un JSON válido con este formato:
+      {{"respuesta":"...","emocion":"..."}}
+    - Emociones permitidas: normal, feliz, sorpresa, amor, enojado, triste, confundido, pensando, guino, presumido, saludo, reverencia, afirmar, negar, inspeccionar, sacudida, baile, tierno, divertido, fiesta, navidad, bebe, vomito, glitch.
 
     Usuario dice: {texto}
     """
     crudo = pensar_ia(prompt)
     resp, emoc = parsear_json_ia(crudo, "Ups, tuve un pequeño cortocircuito. ¿Me repites?")
-
-    if any(w in t for w in ["navidad", "villancico", "cuento navideño", "historia navideña"]):
-        emoc = "navidad"
-
     agregar_historial(texto, resp)
     return {"respuesta": resp, "emocion": emoc}
-
-FAMILIA_COMPLETA = {
-    "abuelo_negro": {
-        "nombre": "Carlos", "apodo": "Negro", "rol": "Abuelo",
-        "cumple": "01-01", "edad": 62,
-        "gustos": "autos, fútbol, Oriente Petrolero",
-        "salud": "diabético",
-        "tono": "respetuoso, inteligente, humor seco"
-    },
-    "abuela_goyita": {
-        "nombre": "Gregoria", "apodo": "Goyita", "rol": "Abuela",
-        "cumple": "09-03", "edad": 63,
-        "gustos": "maestra, joyas, escuchar a todos",
-        "salud": "artritis",
-        "tono": "cariñoso, pausado"
-    },
-    "pogua": {
-        "nombre": "Luis Carlos", "apodo": "Pogua", "rol": "Hermano mayor",
-        "cumple": "17-09", "edad": 41,
-        "gustos": "fútbol, Oriente Petrolero, Selección Boliviana",
-        "salud": "ninguna",
-        "tono": "compañero de equipo"
-    },
-    "gorda": {
-        "nombre": "Mariela", "apodo": "Gorda", "rol": "Hermana mayor",
-        "cumple": "09-02", "edad": 40,
-        "gustos": "ropa, casa limpia, comunicación social",
-        "salud": "ninguna",
-        "tono": "organizado, servicial"
-    },
-    "carlota": {
-        "nombre": "Carla", "apodo": "Carlota", "rol": "Hermana del medio",
-        "cumple": "24-11", "edad": 38,
-        "gustos": "manualidades, inglés, administrar la casa",
-        "salud": "ninguna",
-        "tono": "eficiente, práctica"
-    },
-    "negra": {
-        "nombre": "Maira", "apodo": "Negra", "rol": "Hermana menor",
-        "cumple": "01-01", "edad": 37,
-        "gustos": "política, redes sociales, hacer todo sola",
-        "salud": "ninguna",
-        "tono": "directo, respetuoso, sin infantilizar"
-    },
-    "bill": {
-        "nombre": "Carlos", "apodo": "Bill", "rol": "Hermano menor (creador)",
-        "cumple": "18-04", "edad": 31,
-        "gustos": "tecnología, historia, datos curiosos, Oriente Petrolero",
-        "salud": "ninguna",
-        "tono": "cómplice tecnológico, curioso"
-    },
-    "flavita": {
-        "nombre": "Flavia", "apodo": "Flavita", "rol": "Nieta mayor",
-        "cumple": "21-07", "edad": 15,
-        "gustos": "maquillaje, moda, guitarra acústica",
-        "salud": "ninguna",
-        "tono": "relajado, amistoso"
-    },
-    "nachita": {
-        "nombre": "Mia Nazaret", "apodo": "Nachita", "rol": "Nieta del medio",
-        "cumple": "31-07", "edad": 11,
-        "gustos": "K-pop, violín, baile",
-        "salud": "ninguna",
-        "tono": "juguetón, rápido, amistoso"
-    },
-    "pablito": {
-        "nombre": "Luis Pablo", "apodo": "Pablito", "rol": "Nieto menor",
-        "cumple": "02-10", "edad": "2 años y medio",
-        "gustos": "pelota, caminar, canciones infantiles, animales, números",
-        "salud": "ninguna",
-        "tono": "modo bebé: voz suave, verde, canciones"
-    },
-    "bebo": {
-        "nombre": "Alan", "apodo": "Bebo", "rol": "Esposo de Mariela",
-        "cumple": "05-06", "edad": 38,
-        "gustos": "periodismo deportivo, comunicación social",
-        "salud": "ninguna",
-        "tono": "deportivo, directo"
-    }
-}
