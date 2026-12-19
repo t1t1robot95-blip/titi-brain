@@ -18,7 +18,6 @@
             overflow: hidden; touch-action: none; user-select: none;
             font-family: monospace;
         }
-
         #avatar {
             opacity: 0.25;
             transition: opacity 0.6s ease;
@@ -26,196 +25,64 @@
             max-width: 620px; max-height: 620px;
             z-index: 12;
         }
-
         #avatar.despierto { opacity: 1; }
-
         #panel-siesta {
-            position: absolute;
-            top: 18px;
-            left: 0;
-            width: 100%;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 2px;
-            color: #7C9BB3;
-            z-index: 10;
-            pointer-events: none;
-            transition: opacity 0.6s ease;
+            position: absolute; top: 18px; left: 0; width: 100%;
+            display: flex; flex-direction: column; align-items: center; gap: 2px;
+            color: #7C9BB3; z-index: 10; pointer-events: none; transition: opacity 0.6s ease;
         }
-
         #avatar.despierto ~ #panel-siesta { opacity: 0; }
-
-        #reloj-siesta {
-            font-size: 30px;
-            font-weight: 300;
-            letter-spacing: 3px;
-            color: #9EC0D8;
-        }
-
-        #fecha-siesta {
-            font-size: 14px;
-            opacity: 0.85;
-            letter-spacing: 0.6px;
-            color: #7C9BB3;
-        }
-
-        #clima-siesta {
-            font-size: 13px;
-            opacity: 0.85;
-            letter-spacing: 0.5px;
-            color: #7C9BB3;
-        }
-
+        #reloj-siesta { font-size: 30px; font-weight: 300; letter-spacing: 3px; color: #9EC0D8; }
+        #fecha-siesta { font-size: 14px; opacity: 0.85; color: #7C9BB3; }
+        #clima-siesta { font-size: 13px; opacity: 0.85; color: #7C9BB3; }
         #boton-hablar {
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: transparent;
-            border: none;
-            z-index: 15;
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: transparent; border: none; z-index: 15;
         }
-
         #btn-silencio {
-            position: absolute;
-            top: 14px;
-            right: 16px;
-            background: rgba(255,255,255,0.08);
-            color: #D3E6F5;
-            border: 1px solid rgba(124,155,179,0.45);
-            border-radius: 50%;
-            width: 44px;
-            height: 44px;
-            font-size: 20px;
-            line-height: 1;
-            opacity: 0.55;
-            z-index: 50;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: opacity 0.25s ease;
+            position: absolute; top: 14px; right: 16px;
+            background: rgba(255,255,255,0.08); color: #D3E6F5;
+            border: 1px solid rgba(124,155,179,0.45); border-radius: 50%;
+            width: 44px; height: 44px; font-size: 20px; line-height: 1;
+            opacity: 0.55; z-index: 50; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
         }
         #btn-silencio:active { opacity: 1; }
-
         #texto-ayuda {
-            color: #A9C7D9;
-            position: absolute;
-            bottom: 14px;
-            font-size: 14px;
-            opacity: 0.75;
-            z-index: 15;
-            text-align: center;
+            color: #A9C7D9; position: absolute; bottom: 14px;
+            font-size: 14px; opacity: 0.75; z-index: 15; text-align: center;
         }
-
         #estado-extra {
-            color: #A9C7D9;
-            position: absolute;
-            top: 6px;
-            left: 0;
-            width: 100%;
-            font-size: 13px;
-            opacity: 0.92;
-            z-index: 16;
-            text-align: center;
-            padding: 0 68px;
-            box-sizing: border-box;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            color: #A9C7D9; position: absolute; top: 6px; left: 0; width: 100%;
+            font-size: 13px; opacity: 0.92; z-index: 16; text-align: center;
+            padding: 0 68px; box-sizing: border-box;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
-
         #timer-countdown {
-            display: none;
-            position: absolute;
-            bottom: 48px;
-            left: 50%;
-            transform: translateX(-50%);
-            color: #A9C7D9;
-            font-size: 14px;
-            opacity: 0.9;
-            z-index: 30;
-            letter-spacing: 1px;
+            display: none; position: absolute; bottom: 48px; left: 50%;
+            transform: translateX(-50%); color: #A9C7D9; font-size: 14px;
+            opacity: 0.9; z-index: 30; letter-spacing: 1px;
         }
-
-        #nieve {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            pointer-events: none; display: none; z-index: 3;
-        }
-        .copo {
-            position: absolute; color: #FFFFFF; font-size: 18px;
-            animation: caer linear infinite;
-        }
-        @keyframes caer {
-            0% { transform: translateY(-20px); opacity: 0.9; }
-            100% { transform: translateY(100vh); opacity: 0.2; }
-        }
-
-        #efectos-navidad {
-            position: absolute; inset: 0;
-            pointer-events: none; display: none; z-index: 4;
-            overflow: hidden;
-        }
-        .arbol-nav {
-            position: absolute;
-            bottom: 10%;
-            font-size: 46px;
-            opacity: 0.55;
-            animation: balanceo 3.5s infinite ease-in-out alternate;
-        }
-        .arbol-nav.izq { left: 6%; }
-        .arbol-nav.der { right: 6%; animation-delay: 1.2s; }
-        @keyframes balanceo {
-            0% { transform: rotate(-3deg) scale(1); }
-            100% { transform: rotate(3deg) scale(1.03); }
-        }
-        .luz-nav {
-            position: absolute;
-            width: 8px; height: 8px;
-            border-radius: 50%;
-            opacity: 0.65;
-            animation: parpadeoLuz 1.8s infinite alternate ease-in-out;
-        }
-        @keyframes parpadeoLuz {
-            0% { opacity: 0.2; transform: scale(0.8); }
-            100% { opacity: 0.85; transform: scale(1.15); }
-        }
-
+        #nieve { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; display: none; z-index: 3; }
+        .copo { position: absolute; color: #FFFFFF; font-size: 18px; animation: caer linear infinite; }
+        @keyframes caer { 0% { transform: translateY(-20px); opacity: 0.9; } 100% { transform: translateY(100vh); opacity: 0.2; } }
+        #efectos-navidad { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 4; overflow: hidden; }
+        .arbol-nav { position: absolute; bottom: 10%; font-size: 46px; opacity: 0.55; animation: balanceo 3.5s infinite ease-in-out alternate; }
+        .arbol-nav.izq { left: 6%; } .arbol-nav.der { right: 6%; animation-delay: 1.2s; }
+        @keyframes balanceo { 0% { transform: rotate(-3deg) scale(1); } 100% { transform: rotate(3deg) scale(1.03); } }
+        .luz-nav { position: absolute; width: 8px; height: 8px; border-radius: 50%; opacity: 0.65; animation: parpadeoLuz 1.8s infinite alternate ease-in-out; }
+        @keyframes parpadeoLuz { 0% { opacity: 0.2; transform: scale(0.8); } 100% { opacity: 0.85; transform: scale(1.15); } }
         #efectos-fiesta {
-            position: absolute; inset: 0;
-            pointer-events: none; display: none; z-index: 4;
+            position: absolute; inset: 0; pointer-events: none; display: none; z-index: 4;
             background: radial-gradient(circle at 20% 30%, rgba(255,0,150,0.16), transparent 45%),
                         radial-gradient(circle at 80% 25%, rgba(0,200,255,0.16), transparent 45%),
                         radial-gradient(circle at 50% 85%, rgba(255,210,0,0.16), transparent 45%);
             animation: pulsoFiesta 1.6s infinite alternate ease-in-out;
         }
-        @keyframes pulsoFiesta {
-            0% { filter: hue-rotate(0deg) brightness(0.9); }
-            100% { filter: hue-rotate(60deg) brightness(1.2); }
-        }
-
-        #efectos-roto {
-            position: absolute; inset: 0;
-            pointer-events: none; display: none; z-index: 6;
-            background: repeating-linear-gradient(
-                0deg,
-                rgba(255,255,255,0.08) 0px,
-                rgba(255,255,255,0.08) 2px,
-                transparent 2px,
-                transparent 6px
-            );
-            animation: temblorSutil 0.15s infinite;
-        }
-        @keyframes temblorSutil {
-            0% { transform: translate(1px, 0px); }
-            50% { transform: translate(-1px, 1px); }
-            100% { transform: translate(0px, -1px); }
-        }
-        #grietas-svg {
-            position: absolute; inset: 0;
-            width: 100%; height: 100%;
-            opacity: 0.35;
-        }
-
+        @keyframes pulsoFiesta { 0% { filter: hue-rotate(0deg) brightness(0.9); } 100% { filter: hue-rotate(60deg) brightness(1.2); } }
+        #efectos-roto { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 6; background: repeating-linear-gradient(0deg, rgba(255,255,255,0.08) 0px, rgba(255,255,255,0.08) 2px, transparent 2px, transparent 6px); animation: temblorSutil 0.15s infinite; }
+        @keyframes temblorSutil { 0% { transform: translate(1px,0px); } 50% { transform: translate(-1px,1px); } 100% { transform: translate(0px,-1px); } }
+        #grietas-svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.35; }
         #arcoiris {
             position: absolute; top: 62%; left: 50%; transform: translateX(-50%);
             width: 40px; height: 0; border-radius: 0 0 20px 20px; display: none; z-index: 5;
@@ -241,15 +108,7 @@
     </div>
     <div id="arcoiris"></div>
 
-    <boop-face
-        id="avatar"
-        view="2d"
-        color="#EDEDED"
-        eye-color="#000000"
-        background="transparent"
-        auto-sleep="false"
-        wake-on="interaction">
-    </boop-face>
+    <boop-face id="avatar" view="2d" color="#EDEDED" eye-color="#000000" background="transparent" auto-sleep="false" wake-on="interaction"></boop-face>
 
     <div id="panel-siesta">
         <div id="reloj-siesta">--:--</div>
@@ -262,7 +121,6 @@
     <div id="texto-ayuda">[ Toca la pantalla para hablar ]</div>
 
     <script type="module" src="https://cdn.jsdelivr.net/npm/boopface@0.10.3/boopface.js"></script>
-
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/sw.js').then(reg => reg.update());
@@ -275,11 +133,9 @@
         const estadoExtra = document.getElementById('estado-extra');
         const nieve = document.getElementById('nieve');
         const arcoiris = document.getElementById('arcoiris');
-
         const efectosNavidad = document.getElementById('efectos-navidad');
         const efectosFiesta = document.getElementById('efectos-fiesta');
         const efectosRoto = document.getElementById('efectos-roto');
-
         const relojSiesta = document.getElementById('reloj-siesta');
         const fechaSiesta = document.getElementById('fecha-siesta');
         const climaSiesta = document.getElementById('clima-siesta');
@@ -290,41 +146,46 @@
         let escuchando = false;
         let reconocimiento = null;
         let enExhibicion = false;
-
         let modoActivo = null;
         let timerModo = null;
-
-        const TIEMPO_CABEZADA_MS = 45000;
-        const TIEMPO_DORMIR_MS = 60000;
+        let autoEscucha = true;
+        let ultimaRespuestaTiti = "";
+        let timerEscucha = null;
         let timerCabezada = null;
         let timerDormir = null;
-
         let timerInterval = null;
         let timerEnd = 0;
 
+        const TIEMPO_CABEZADA_MS = 45000;
+        const TIEMPO_DORMIR_MS = 60000;
         const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
+
+        function normalizar(s) {
+            return (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ").trim();
+        }
+
+        function esEco(texto) {
+            const t = normalizar(texto);
+            const u = normalizar(ultimaRespuestaTiti);
+            if (!t || !u) return false;
+            if (t.length < 3) return true;
+            if (u === t) return true;
+            if (u.includes(t) && t.length > 4) return true;
+            return false;
+        }
 
         function actualizarRelojSiesta() {
             const ahora = new Date();
             const hh = String(ahora.getHours()).padStart(2, '0');
             const mm = String(ahora.getMinutes()).padStart(2, '0');
             relojSiesta.innerText = `${hh}:${mm}`;
-
             const dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
             const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
             fechaSiesta.innerText = `${dias[ahora.getDay()]} ${ahora.getDate()} ${meses[ahora.getMonth()]} ${ahora.getFullYear()}`;
         }
 
         function descripcionClima(codigo) {
-            const mapa = {
-                0: 'Despejado', 1: 'May. despejado', 2: 'Parcial', 3: 'Nublado',
-                45: 'Niebla', 48: 'Niebla helada',
-                51: 'Llovizna', 53: 'Llovizna', 55: 'Llovizna',
-                61: 'Lluvia ligera', 63: 'Lluvia', 65: 'Lluvia fuerte',
-                71: 'Nieve ligera', 73: 'Nieve', 75: 'Nieve fuerte',
-                80: 'Chubascos', 81: 'Chubascos', 82: 'Chubascos fuertes',
-                95: 'Tormenta', 96: 'Tormenta c/ granizo', 99: 'Tormenta fuerte'
-            };
+            const mapa = {0:'Despejado',1:'May. despejado',2:'Parcial',3:'Nublado',45:'Niebla',48:'Niebla helada',51:'Llovizna',53:'Llovizna',55:'Llovizna',61:'Lluvia ligera',63:'Lluvia',65:'Lluvia fuerte',71:'Nieve ligera',73:'Nieve',75:'Nieve fuerte',80:'Chubascos',81:'Chubascos',82:'Chubascos fuertes',95:'Tormenta',96:'Tormenta c/ granizo',99:'Tormenta fuerte'};
             return mapa[codigo] || 'Variable';
         }
 
@@ -339,9 +200,7 @@
                     const desc = descripcionClima(cw.weathercode);
                     climaSiesta.innerText = `${temp}°C ${desc}`;
                 }
-            } catch (e) {
-                climaSiesta.innerText = 'Sin datos';
-            }
+            } catch (e) { climaSiesta.innerText = 'Sin datos'; }
         }
 
         actualizarRelojSiesta();
@@ -355,75 +214,61 @@
         }
 
         const MAPA_EMOCIONES = {
-            'normal': 'idle',
-            'feliz': 'success',
-            'divertido': 'smug-bounce',
-            'sorpresa': 'surprise',
-            'amor': 'love',
-            'tierno': 'puppy-eyes',
-            'enojado': 'angry',
-            'alerta': 'angry',
-            'triste': 'failure',
-            'confundido': 'wary',
-            'pensando': 'think',
-            'guino': 'wink',
-            'presumido': 'smug',
-            'saludo': 'wave',
-            'reverencia': 'bow',
-            'afirmar': 'affirm',
-            'negar': 'refuse',
-            'inspeccionar': 'inspect',
-            'sacudida': 'shake',
-            'baile': 'bounce',
-            'fiesta': 'bounce',
-            'dormido': 'sleep',
-            'navidad': 'success',
-            'glitch': 'dizzy',
-            'bebe': 'puppy-eyes',
-            'vomito': 'sneeze'
+            'normal':'idle','feliz':'success','divertido':'smug-bounce','sorpresa':'surprise',
+            'amor':'love','tierno':'puppy-eyes','enojado':'angry','alerta':'angry',
+            'triste':'failure','confundido':'wary','pensando':'think','guino':'wink',
+            'presumido':'smug','saludo':'wave','reverencia':'bow','afirmar':'affirm',
+            'negar':'refuse','inspeccionar':'inspect','sacudida':'shake','baile':'bounce',
+            'fiesta':'bounce','dormido':'sleep','navidad':'success','glitch':'dizzy',
+            'bebe':'puppy-eyes','vomito':'sneeze'
         };
 
-        const CATALOGO_ANIMACIONES = [
-            { nombre: 'idle', frase: 'reposo' },
-            { nombre: 'bored', frase: 'aburrido' },
-            { nombre: 'input', frase: 'atento' },
-            { nombre: 'sleep', frase: 'dormir' },
-            { nombre: 'wake', frase: 'despertar' },
-            { nombre: 'observe', frase: 'observar' },
-            { nombre: 'random', frase: 'aleatorio' },
-            { nombre: 'think', frase: 'pensar' },
-            { nombre: 'ponder', frase: 'reflexionar' },
-            { nombre: 'spin', frase: 'girar' },
-            { nombre: 'wrap', frase: 'envolver' },
-            { nombre: 'wave', frase: 'saludar' },
-            { nombre: 'bloom', frase: 'florecer' },
-            { nombre: 'cross', frase: 'cruzar' },
-            { nombre: 'shape', frase: 'transformar' },
-            { nombre: 'affirm', frase: 'afirmar' },
-            { nombre: 'success', frase: 'éxito' },
-            { nombre: 'failure', frase: 'fallar' },
-            { nombre: 'refuse', frase: 'negar' },
-            { nombre: 'inspect', frase: 'inspeccionar' },
-            { nombre: 'wary', frase: 'desconfiado' },
-            { nombre: 'bow', frase: 'reverencia' },
-            { nombre: 'shake', frase: 'sacudir' },
-            { nombre: 'love', frase: 'amor' },
-            { nombre: 'surprise', frase: 'sorpresa' },
-            { nombre: 'angry', frase: 'enojado' },
-            { nombre: 'smug', frase: 'presumir' },
-            { nombre: 'wink', frase: 'guiño' },
-            { nombre: 'dizzy', frase: 'mareado' },
-            { nombre: 'bounce', frase: 'bailar' },
-            { nombre: 'smug-bounce', frase: 'baile presumido' },
-            { nombre: 'fly-left', frase: 'volar izquierda' },
-            { nombre: 'fly-right', frase: 'volar derecha' },
-            { nombre: 'fly-up', frase: 'volar arriba' },
-            { nombre: 'fly-down', frase: 'volar abajo' },
-            { nombre: 'sneeze', frase: 'estornudar' },
-            { nombre: 'puppy-eyes', frase: 'ojitos tiernos' },
-            { nombre: 'doze', frase: 'cabezada' },
-            { nombre: 'beat', frase: 'latido' }
-        ];
+        function inferirEmocion(texto) {
+            const t = (texto || '').toLowerCase();
+            if (/(amor|cariño|te quiero|corazón|abrazo)/.test(t)) return 'amor';
+            if (/(jaja|risa|gracioso|divertido|chiste)/.test(t)) return 'feliz';
+            if (/(sorpresa|increíble|asombro|wow)/.test(t)) return 'sorpresa';
+            if (/(triste|pena|llorar|lo siento)/.test(t)) return 'triste';
+            if (/(enojado|molesto|rabia|furioso)/.test(t)) return 'enojado';
+            if (/(pensando|creo que|quizás|tal vez)/.test(t)) return 'pensando';
+            if (/(confundido|no entiendo|duda)/.test(t)) return 'confundido';
+            if (/(guino|guiño|broma)/.test(t)) return 'guino';
+            if (/(presumido|orgulloso|genial)/.test(t)) return 'presumido';
+            if (/(bebé|pablito|animalito|guau|miau)/.test(t)) return 'bebe';
+            if (/(fiesta|baile|música)/.test(t)) return 'fiesta';
+            if (/(navidad|villancico|santa)/.test(t)) return 'navidad';
+            if (/(asco|vómito|puaj)/.test(t)) return 'vomito';
+            return '';
+        }
+
+        function aplicarEmocion(emocion) {
+            let clave = (emocion || 'normal').toLowerCase();
+            if (clave === 'normal') {
+                const inf = inferirEmocion(ultimaRespuestaTiti);
+                if (inf) clave = inf;
+                else {
+                    const opciones = ['feliz','pensando','presumido'];
+                    clave = opciones[Math.floor(Math.random()*opciones.length)];
+                }
+            }
+            const expresion = MAPA_EMOCIONES[clave] || 'idle';
+            jugarExpresion(expresion);
+            if (clave === 'navidad') activarModoNavidadVisual(30000);
+            else if (clave === 'fiesta') activarModoFiestaVisual(15000);
+            else if (clave === 'bebe') activarModoBebeVisual(45000);
+            else if (clave === 'glitch') activarModoRotoVisual(12000);
+            else if (clave === 'vomito') mostrarVomito();
+        }
+
+        function mostrarVomito() {
+            limpiarEfectosVisuales();
+            arcoiris.style.display = 'block';
+            setTimeout(()=>{ arcoiris.style.height = '160px'; }, 80);
+            setTimeout(()=>{
+                arcoiris.style.height = '0px';
+                setTimeout(()=>{ arcoiris.style.display = 'none'; }, 400);
+            }, 2400);
+        }
 
         function limpiarEfectosVisuales() {
             nieve.style.display = 'none';
@@ -450,13 +295,12 @@
 
         function crearLucesNavidad() {
             efectosNavidad.innerHTML = '<div class="arbol-nav izq">🎄</div><div class="arbol-nav der">🎄</div>';
-            const colores = ['#FF4D4D', '#FFD166', '#66FF99', '#4DA6FF'];
+            const colores = ['#FF4D4D','#FFD166','#66FF99','#4DA6FF'];
             const puntos = [[8,14],[20,10],[82,10],[92,14],[14,78],[86,78],[35,12],[65,12]];
             puntos.forEach((p, idx) => {
                 const luz = document.createElement('div');
                 luz.className = 'luz-nav';
-                luz.style.left = p[0] + '%';
-                luz.style.top = p[1] + '%';
+                luz.style.left = p[0] + '%'; luz.style.top = p[1] + '%';
                 luz.style.backgroundColor = colores[idx % colores.length];
                 luz.style.animationDelay = (idx * 0.25) + 's';
                 efectosNavidad.appendChild(luz);
@@ -464,101 +308,32 @@
             efectosNavidad.style.display = 'block';
         }
 
+        function cancelarTimerModo() { if (timerModo) { clearTimeout(timerModo); timerModo = null; } }
+
         function activarModoNavidadVisual(duracionMs = 30000) {
-            cancelarTimerModo();
-            limpiarEfectosVisuales();
-            modoActivo = 'navidad-visual';
-            crearNieve();
-            crearLucesNavidad();
-            timerModo = setTimeout(() => {
-                if (modoActivo === 'navidad-visual') {
-                    limpiarEfectosVisuales();
-                    modoActivo = null;
-                    if (despierto) jugarExpresion('idle');
-                }
-            }, duracionMs);
+            cancelarTimerModo(); limpiarEfectosVisuales();
+            modoActivo = 'navidad-visual'; crearNieve(); crearLucesNavidad();
+            timerModo = setTimeout(()=>{ if (modoActivo==='navidad-visual'){ limpiarEfectosVisuales(); modoActivo=null; if(despierto) jugarExpresion('idle'); } }, duracionMs);
         }
-
         function activarModoFiestaVisual(duracionMs = 15000) {
-            cancelarTimerModo();
-            limpiarEfectosVisuales();
-            modoActivo = 'fiesta-visual';
-            efectosFiesta.style.display = 'block';
-            timerModo = setTimeout(() => {
-                if (modoActivo === 'fiesta-visual') {
-                    limpiarEfectosVisuales();
-                    modoActivo = null;
-                    if (despierto) jugarExpresion('idle');
-                }
-            }, duracionMs);
+            cancelarTimerModo(); limpiarEfectosVisuales();
+            modoActivo = 'fiesta-visual'; efectosFiesta.style.display = 'block';
+            timerModo = setTimeout(()=>{ if (modoActivo==='fiesta-visual'){ limpiarEfectosVisuales(); modoActivo=null; if(despierto) jugarExpresion('idle'); } }, duracionMs);
         }
-
         function activarModoBebeVisual(duracionMs = 45000) {
-            cancelarTimerModo();
-            limpiarEfectosVisuales();
+            cancelarTimerModo(); limpiarEfectosVisuales();
             modoActivo = 'bebe-visual';
-            timerModo = setTimeout(() => {
-                if (modoActivo === 'bebe-visual') {
-                    limpiarEfectosVisuales();
-                    modoActivo = null;
-                    if (despierto) jugarExpresion('idle');
-                }
-            }, duracionMs);
+            timerModo = setTimeout(()=>{ if (modoActivo==='bebe-visual'){ limpiarEfectosVisuales(); modoActivo=null; if(despierto) jugarExpresion('idle'); } }, duracionMs);
         }
-
         function activarModoRotoVisual(duracionMs = 12000) {
-            cancelarTimerModo();
-            limpiarEfectosVisuales();
-            modoActivo = 'glitch-visual';
-            efectosRoto.style.display = 'block';
-            timerModo = setTimeout(() => {
-                if (modoActivo === 'glitch-visual') {
-                    limpiarEfectosVisuales();
-                    modoActivo = null;
-                    if (despierto) jugarExpresion('idle');
-                }
-            }, duracionMs);
-        }
-
-        function cancelarTimerModo() {
-            if (timerModo) {
-                clearTimeout(timerModo);
-                timerModo = null;
-            }
+            cancelarTimerModo(); limpiarEfectosVisuales();
+            modoActivo = 'glitch-visual'; efectosRoto.style.display = 'block';
+            timerModo = setTimeout(()=>{ if (modoActivo==='glitch-visual'){ limpiarEfectosVisuales(); modoActivo=null; if(despierto) jugarExpresion('idle'); } }, duracionMs);
         }
 
         function restaurarModoNormal() {
-            cancelarTimerModo();
-            modoActivo = null;
-            limpiarEfectosVisuales();
-            if (despierto && !enExhibicion) {
-                jugarExpresion('idle');
-                programarDormirPorInactividad();
-            }
-        }
-
-        function aplicarEmocion(emocion) {
-            const clave = (emocion || 'normal').toLowerCase();
-            const expresion = MAPA_EMOCIONES[clave] || 'idle';
-            jugarExpresion(expresion);
-
-            if (clave === 'navidad') {
-                activarModoNavidadVisual(30000);
-            } else if (clave === 'fiesta') {
-                activarModoFiestaVisual(15000);
-            } else if (clave === 'bebe') {
-                activarModoBebeVisual(45000);
-            } else if (clave === 'glitch') {
-                activarModoRotoVisual(12000);
-            } else if (clave === 'vomito') {
-                limpiarEfectosVisuales();
-                arcoiris.style.display = 'block';
-                setTimeout(() => { arcoiris.style.height = '160px'; }, 80);
-                setTimeout(() => {
-                    arcoiris.style.height = '0px';
-                    setTimeout(() => { arcoiris.style.display = 'none'; }, 400);
-                }, 2400);
-            }
+            cancelarTimerModo(); modoActivo = null; limpiarEfectosVisuales();
+            if (despierto && !enExhibicion) { jugarExpresion('idle'); programarDormirPorInactividad(); }
         }
 
         function detenerHabla() {
@@ -569,44 +344,50 @@
             if (despierto && !enExhibicion) {
                 jugarExpresion('normal');
                 programarDormirPorInactividad();
+                programarSiguienteEscucha(400);
             }
+        }
+
+        function programarSiguienteEscucha(delay=800) {
+            if (timerEscucha) clearTimeout(timerEscucha);
+            if (!autoEscucha || !despierto || hablando || enExhibicion || modoActivo || timerEnd) return;
+            timerEscucha = setTimeout(()=>{
+                if (autoEscucha && despierto && !hablando && !enExhibicion && !modoActivo && !timerEnd) {
+                    iniciarMicrofono();
+                }
+            }, delay);
         }
 
         function hablar(texto, emocionMantenida = null) {
             hablando = true;
+            ultimaRespuestaTiti = texto;
             cancelarTemporizadoresDormir();
             detenerMicrofono();
 
             const sintesis = window.speechSynthesis;
             sintesis.cancel();
-
             const utterance = new SpeechSynthesisUtterance(texto);
             const voces = sintesis.getVoices();
             const voz = voces.find(v => v.lang.includes('es') && (v.name.includes('Pablo') || v.name.includes('Raul') || v.name.includes('Jorge') || v.name.includes('Male')));
             if (voz) utterance.voice = voz;
-
             utterance.lang = 'es-ES';
             utterance.pitch = 1.45;
             utterance.rate = 1.0;
 
-            if (emocionMantenida) aplicarEmocion(emocionMantenida);
+            aplicarEmocion(emocionMantenida);
 
             let yaTermino = false;
             const finalizar = () => {
                 if (yaTermino) return;
                 yaTermino = true;
                 hablando = false;
-
                 if (enExhibicion) return;
-
-                // NO auto-escucha para evitar bucle
                 programarDormirPorInactividad();
+                programarSiguienteEscucha(900);
             };
-
             utterance.onend = finalizar;
             utterance.onerror = finalizar;
-            setTimeout(finalizar, Math.min(18000, texto.length * 110 + 2500));
-
+            setTimeout(finalizar, Math.min(15000, texto.length * 110 + 2500));
             sintesis.speak(utterance);
         }
 
@@ -618,37 +399,25 @@
         }
 
         function cancelarTemporizadoresDormir() {
-            clearTimeout(timerCabezada);
-            clearTimeout(timerDormir);
+            clearTimeout(timerCabezada); clearTimeout(timerDormir);
         }
 
         function programarDormirPorInactividad() {
             cancelarTemporizadoresDormir();
             if (!despierto || hablando || enExhibicion || modoActivo || timerEnd) return;
-
-            timerCabezada = setTimeout(() => {
-                if (despierto && !hablando && !enExhibicion && !modoActivo && !timerEnd) {
-                    jugarExpresion('doze');
-                }
-            }, TIEMPO_CABEZADA_MS);
-
-            timerDormir = setTimeout(() => {
-                if (despierto && !hablando && !enExhibicion && !modoActivo && !timerEnd) {
-                    detenerMicrofono();
-                    dormir();
-                }
-            }, TIEMPO_DORMIR_MS);
+            timerCabezada = setTimeout(()=>{ if (despierto && !hablando && !enExhibicion && !modoActivo && !timerEnd) jugarExpresion('doze'); }, TIEMPO_CABEZADA_MS);
+            timerDormir = setTimeout(()=>{ if (despierto && !hablando && !enExhibicion && !modoActivo && !timerEnd) { detenerMicrofono(); dormir(); } }, TIEMPO_DORMIR_MS);
         }
 
         function despertar() {
             despierto = true;
+            autoEscucha = true;
             cancelarTemporizadoresDormir();
             avatar.classList.add('despierto');
             textoAyuda.style.display = 'none';
             estadoExtra.innerText = '';
             jugarExpresion('wake');
-
-            setTimeout(() => {
+            setTimeout(()=>{
                 if (!enExhibicion) {
                     if (!modoActivo) aplicarEmocion('normal');
                     programarDormirPorInactividad();
@@ -659,6 +428,7 @@
         function dormir() {
             if (enExhibicion || modoActivo) return;
             despierto = false;
+            autoEscucha = false;
             detenerMicrofono();
             cancelarTemporizadoresDormir();
             avatar.classList.remove('despierto');
@@ -675,20 +445,20 @@
             cancelarTemporizadoresDormir();
             avatar.classList.add('despierto');
             textoAyuda.style.display = 'none';
-            estadoExtra.innerText = "🎬 MODO EXHIBICIÓN: mostrando todas las animaciones...";
-
+            estadoExtra.innerText = "🎬 MODO EXHIBICIÓN...";
             let i = 0;
-            const intervalo = setInterval(() => {
+            const intervalo = setInterval(()=>{
                 if (i >= CATALOGO_ANIMACIONES.length) {
                     clearInterval(intervalo);
                     enExhibicion = false;
-                    estadoExtra.innerText = "✅ Exhibición terminada. Toca la pantalla para hablar.";
+                    estadoExtra.innerText = "✅ Exhibición terminada.";
                     aplicarEmocion('normal');
                     programarDormirPorInactividad();
+                    programarSiguienteEscucha(800);
                     return;
                 }
                 const item = CATALOGO_ANIMACIONES[i];
-                estadoExtra.innerText = `Animación ${i + 1}/${CATALOGO_ANIMACIONES.length}: ${item.nombre} (${item.frase})`;
+                estadoExtra.innerText = `Animación ${i+1}/${CATALOGO_ANIMACIONES.length}: ${item.nombre}`;
                 jugarExpresion(item.nombre);
                 i++;
             }, 1800);
@@ -702,35 +472,21 @@
                 iniciarExhibicion();
                 return true;
             }
-            if (t.includes('prueba ') || t.includes('muestra ') || t.includes('muéstrame ')) {
-                for (const item of CATALOGO_ANIMACIONES) {
-                    if (t.includes(item.frase) || t.includes(item.nombre)) {
-                        estadoExtra.innerText = `Animación de prueba: ${item.nombre} (${item.frase})`;
-                        jugarExpresion(item.nombre);
-                        return true;
-                    }
-                }
-            }
             return false;
         }
 
         function actualizarCountdown() {
-            if (!timerEnd) {
-                timerCountdown.style.display = 'none';
-                return;
-            }
+            if (!timerEnd) { timerCountdown.style.display = 'none'; return; }
             const restante = Math.ceil((timerEnd - Date.now()) / 1000);
             if (restante <= 0) {
-                clearInterval(timerInterval);
-                timerInterval = null;
-                timerEnd = 0;
+                clearInterval(timerInterval); timerInterval = null; timerEnd = 0;
                 timerCountdown.style.display = 'none';
                 despertar();
                 hablar("¡Tiempo cumplido! ¿Qué sigue?", 'feliz');
                 return;
             }
-            const mm = String(Math.floor(restante / 60)).padStart(2, '0');
-            const ss = String(restante % 60).padStart(2, '0');
+            const mm = String(Math.floor(restante/60)).padStart(2,'0');
+            const ss = String(restante%60).padStart(2,'0');
             timerCountdown.innerText = `⏳ ${mm}:${ss}`;
             timerCountdown.style.display = 'block';
         }
@@ -743,19 +499,14 @@
         }
 
         function iniciarMicrofono() {
-            if (enExhibicion || hablando) return;
-
+            if (enExhibicion || hablando || escuchando) return;
             const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!Reconocimiento) {
-                hablar("Tu navegador no soporta el micrófono.");
-                return;
-            }
-
+            if (!Reconocimiento) { hablar("Tu navegador no soporta micrófono."); return; }
             detenerMicrofono();
-
             reconocimiento = new Reconocimiento();
             reconocimiento.lang = 'es-ES';
             reconocimiento.continuous = false;
+            reconocimiento.interimResults = false;
 
             reconocimiento.onstart = () => {
                 escuchando = true;
@@ -766,56 +517,36 @@
                 if (hablando) return;
                 escuchando = false;
                 const texto = event.results[0][0].transcript.trim();
-                if (!texto) return;
-                const t = texto.toLowerCase();
+                if (!texto || texto.length < 2) { programarSiguienteEscucha(600); return; }
+                if (esEco(texto)) { programarSiguienteEscucha(600); return; }
                 estadoExtra.innerText = "Tú: " + texto;
                 cancelarTemporizadoresDormir();
+                const t = texto.toLowerCase();
 
                 if (/(cállate|callate|silencio|para de hablar|detente|basta titi|para titi)/.test(t)) {
-                    detenerHabla();
-                    return;
+                    detenerHabla(); return;
                 }
-
                 if (/(modo normal|quita el modo|quitar modo)/.test(t)) {
-                    restaurarModoNormal();
-                    hablar("Listo, modo normal.");
-                    return;
+                    restaurarModoNormal(); hablar("Listo, modo normal."); return;
                 }
-
-                if (probarAnimacionPorFrase(texto)) {
-                    programarDormirPorInactividad();
-                    return;
-                }
+                if (probarAnimacionPorFrase(texto)) { programarDormirPorInactividad(); return; }
 
                 aplicarEmocion('pensando');
 
                 try {
                     const respuesta = await fetch(URL_CEREBRO, {
                         method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ texto: texto })
+                        headers: {"Content-Type":"application/json"},
+                        body: JSON.stringify({ texto })
                     });
                     const datos = await respuesta.json();
-
-                    if (datos.detener) {
-                        detenerHabla();
-                        return;
-                    }
-
+                    if (datos.detener) { detenerHabla(); return; }
                     const emocionRecibida = datos.emocion || 'normal';
                     aplicarEmocion(emocionRecibida);
-
-                    if (datos.timer) {
-                        programarTemporizador(datos.timer);
-                    }
-
-                    if (datos.respuesta) {
-                        hablar(datos.respuesta, emocionRecibida);
-                    } else {
-                        hablando = false;
-                        programarDormirPorInactividad();
-                    }
-                } catch (error) {
+                    if (datos.timer) programarTemporizador(datos.timer);
+                    if (datos.respuesta) hablar(datos.respuesta, emocionRecibida);
+                    else { hablando=false; programarDormirPorInactividad(); programarSiguienteEscucha(800); }
+                } catch (e) {
                     aplicarEmocion('triste');
                     hablar("No puedo conectar con mi cerebro en la nube.", 'triste');
                 }
@@ -825,6 +556,7 @@
                 escuchando = false;
                 if (event.error === 'no-speech' || event.error === 'aborted') {
                     programarDormirPorInactividad();
+                    programarSiguienteEscucha(800);
                     return;
                 }
                 if (event.error === 'not-allowed') {
@@ -835,27 +567,22 @@
                 hablar("No te escuché bien. Toca la pantalla de nuevo.", 'confundido');
             };
 
-            try {
-                reconocimiento.start();
-            } catch (e) {
+            reconocimiento.onend = () => {
                 escuchando = false;
-                programarDormirPorInactividad();
-            }
+                if (autoEscucha && despierto && !hablando && !enExhibicion && !modoActivo && !timerEnd) {
+                    programarSiguienteEscucha(700);
+                }
+            };
+
+            try { reconocimiento.start(); } catch (e) { escuchando=false; programarDormirPorInactividad(); }
         }
 
         boton.addEventListener('click', () => {
             if (enExhibicion) return;
-
-            if (hablando) {
-                detenerHabla();
-                return;
-            }
-
+            if (hablando) { detenerHabla(); return; }
             if (!despierto) {
                 despertar();
-                setTimeout(() => {
-                    if (despierto && !hablando) iniciarMicrofono();
-                }, 650);
+                setTimeout(()=>{ if (despierto && !hablando) iniciarMicrofono(); }, 650);
             } else {
                 iniciarMicrofono();
             }
