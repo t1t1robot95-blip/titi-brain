@@ -48,6 +48,16 @@
             display: flex; align-items: center; justify-content: center;
         }
         #btn-silencio:active { opacity: 1; }
+        #btn-paleta {
+            position: absolute; bottom: 14px; left: 16px;
+            background: rgba(255,255,255,0.06); color: #D3E6F5;
+            border: 1px solid rgba(124,155,179,0.25); border-radius: 50%;
+            width: 38px; height: 38px; font-size: 18px; line-height: 1;
+            opacity: 0.22; z-index: 55; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: opacity 0.25s ease;
+        }
+        #btn-paleta:active { opacity: 0.9; }
         #texto-ayuda {
             color: #A9C7D9; position: absolute; bottom: 14px;
             font-size: 14px; opacity: 0.75; z-index: 15; text-align: center;
@@ -94,6 +104,7 @@
 <body>
     <button id="boton-hablar" aria-label="Hablar con Titi"></button>
     <button id="btn-silencio" aria-label="Detener voz">⏹</button>
+    <button id="btn-paleta" aria-label="Cambiar color de Titi">🎨</button>
 
     <div id="nieve"></div>
     <div id="efectos-navidad"></div>
@@ -129,6 +140,7 @@
         const avatar = document.getElementById('avatar');
         const boton = document.getElementById('boton-hablar');
         const btnSilencio = document.getElementById('btn-silencio');
+        const btnPaleta = document.getElementById('btn-paleta');
         const textoAyuda = document.getElementById('texto-ayuda');
         const estadoExtra = document.getElementById('estado-extra');
         const nieve = document.getElementById('nieve');
@@ -148,17 +160,51 @@
         let enExhibicion = false;
         let modoActivo = null;
         let timerModo = null;
-        let autoEscucha = true;
-        let ultimaRespuestaTiti = "";
-        let timerEscucha = null;
+        let ignorarOnEnd = false;
+        let autoEscuchaPermitida = true;
         let timerCabezada = null;
         let timerDormir = null;
         let timerInterval = null;
         let timerEnd = 0;
+        let animacionVariacion = null;
+        let ultimaAnimacion = '';
+        let ultimaRespuestaTiti = '';
 
         const TIEMPO_CABEZADA_MS = 45000;
         const TIEMPO_DORMIR_MS = 60000;
         const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
+        const URL_RECORDATORIOS = "https://titi-brain.onrender.com/recordatorios_pendientes";
+
+        // Paletas de color para BoopFace
+        const PALETAS = [
+            { head: '#EDEDED', eyes: '#000000' },
+            { head: '#00E5FF', eyes: '#001B2E' },
+            { head: '#FF8FB1', eyes: '#3D001F' },
+            { head: '#7DFFB3', eyes: '#003B1F' },
+            { head: '#FFD166', eyes: '#3D2600' },
+            { head: '#C77DFF', eyes: '#2A0054' },
+            { head: '#5CA8FF', eyes: '#001B3D' },
+            { head: '#FF6B6B', eyes: '#3D0000' }
+        ];
+        let paletaIdx = parseInt(localStorage.getItem('titi_paleta_idx') || '0', 10);
+        if (isNaN(paletaIdx) || paletaIdx < 0 || paletaIdx >= PALETAS.length) paletaIdx = 0;
+
+        function aplicarPaleta(idx) {
+            const p = PALETAS[idx];
+            try {
+                avatar.setAttribute('color', p.head);
+                avatar.setAttribute('eye-color', p.eyes);
+            } catch (e) {}
+            localStorage.setItem('titi_paleta_idx', String(idx));
+        }
+
+        btnPaleta.addEventListener('click', (e) => {
+            e.stopPropagation();
+            paletaIdx = (paletaIdx + 1) % PALETAS.length;
+            aplicarPaleta(paletaIdx);
+        });
+
+        aplicarPaleta(paletaIdx);
 
         function normalizar(s) {
             return (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ").trim();
@@ -176,11 +222,9 @@
 
         function actualizarRelojSiesta() {
             const ahora = new Date();
-            const hh = String(ahora.getHours()).padStart(2, '0');
-            const mm = String(ahora.getMinutes()).padStart(2, '0');
-            relojSiesta.innerText = `${hh}:${mm}`;
-            const dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-            const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+            relojSiesta.innerText = `${String(ahora.getHours()).padStart(2,'0')}:${String(ahora.getMinutes()).padStart(2,'0')}`;
+            const dias = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+            const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
             fechaSiesta.innerText = `${dias[ahora.getDay()]} ${ahora.getDate()} ${meses[ahora.getMonth()]} ${ahora.getFullYear()}`;
         }
 
@@ -196,9 +240,7 @@
                 const data = await resp.json();
                 const cw = data.current_weather;
                 if (cw && typeof cw.temperature === 'number') {
-                    const temp = Math.round(cw.temperature);
-                    const desc = descripcionClima(cw.weathercode);
-                    climaSiesta.innerText = `${temp}°C ${desc}`;
+                    climaSiesta.innerText = `${Math.round(cw.temperature)}°C ${descripcionClima(cw.weathercode)}`;
                 }
             } catch (e) { climaSiesta.innerText = 'Sin datos'; }
         }
@@ -210,7 +252,7 @@
 
         function jugarExpresion(nombre) {
             if (!avatar || typeof avatar.play !== 'function') return;
-            try { avatar.play(nombre); } catch (e) {}
+            try { avatar.play(nombre); ultimaAnimacion = nombre; } catch (e) {}
         }
 
         const MAPA_EMOCIONES = {
@@ -222,6 +264,10 @@
             'fiesta':'bounce','dormido':'sleep','navidad':'success','glitch':'dizzy',
             'bebe':'puppy-eyes','vomito':'sneeze'
         };
+
+        const ANIMACIONES_VARIACION = ['smug','wave','success','guino','bounce','puppy-eyes','pensando','divertido'];
+        // Nota: BoopFace animaciones válidas: success, smug, wave, wink, bounce, puppy-eyes, think, smug-bounce
+        const VARIACION_VALIDAS = ['success','smug','wave','wink','bounce','puppy-eyes','think','smug-bounce'];
 
         function inferirEmocion(texto) {
             const t = (texto || '').toLowerCase();
@@ -245,19 +291,33 @@
             let clave = (emocion || 'normal').toLowerCase();
             if (clave === 'normal') {
                 const inf = inferirEmocion(ultimaRespuestaTiti);
-                if (inf) clave = inf;
-                else {
-                    const opciones = ['feliz','pensando','presumido'];
-                    clave = opciones[Math.floor(Math.random()*opciones.length)];
-                }
+                clave = inf || 'feliz';
             }
             const expresion = MAPA_EMOCIONES[clave] || 'idle';
             jugarExpresion(expresion);
+
             if (clave === 'navidad') activarModoNavidadVisual(30000);
             else if (clave === 'fiesta') activarModoFiestaVisual(15000);
             else if (clave === 'bebe') activarModoBebeVisual(45000);
             else if (clave === 'glitch') activarModoRotoVisual(12000);
             else if (clave === 'vomito') mostrarVomito();
+        }
+
+        function iniciarVariacionAnimacion(emocionBase) {
+            detenerVariacionAnimacion();
+            animacionVariacion = setInterval(() => {
+                if (!hablando) return;
+                let candidatas = VARIACION_VALIDAS.filter(a => a !== ultimaAnimacion);
+                const elegida = candidatas[Math.floor(Math.random() * candidatas.length)];
+                jugarExpresion(elegida);
+            }, 1800);
+        }
+
+        function detenerVariacionAnimacion() {
+            if (animacionVariacion) {
+                clearInterval(animacionVariacion);
+                animacionVariacion = null;
+            }
         }
 
         function mostrarVomito() {
@@ -337,35 +397,34 @@
         }
 
         function detenerHabla() {
-            const sintesis = window.speechSynthesis;
-            if (sintesis) sintesis.cancel();
+            ignorarOnEnd = true;
+            detenerVariacionAnimacion();
+            try {
+                window.speechSynthesis.cancel();
+                if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+                window.speechSynthesis.cancel();
+            } catch (e) {}
             hablando = false;
+            autoEscuchaPermitida = false;
             estadoExtra.innerText = '';
-            if (despierto && !enExhibicion) {
-                jugarExpresion('normal');
-                programarDormirPorInactividad();
-                programarSiguienteEscucha(400);
-            }
-        }
-
-        function programarSiguienteEscucha(delay=800) {
-            if (timerEscucha) clearTimeout(timerEscucha);
-            if (!autoEscucha || !despierto || hablando || enExhibicion || modoActivo || timerEnd) return;
-            timerEscucha = setTimeout(()=>{
-                if (autoEscucha && despierto && !hablando && !enExhibicion && !modoActivo && !timerEnd) {
-                    iniciarMicrofono();
-                }
-            }, delay);
+            jugarExpresion('normal');
+            if (despierto && !enExhibicion) programarDormirPorInactividad();
         }
 
         function hablar(texto, emocionMantenida = null) {
             hablando = true;
+            ignorarOnEnd = false;
+            autoEscuchaPermitida = true;
             ultimaRespuestaTiti = texto;
             cancelarTemporizadoresDormir();
             detenerMicrofono();
 
             const sintesis = window.speechSynthesis;
-            sintesis.cancel();
+            try {
+                sintesis.cancel();
+                if (sintesis.paused) sintesis.resume();
+            } catch (e) {}
+
             const utterance = new SpeechSynthesisUtterance(texto);
             const voces = sintesis.getVoices();
             const voz = voces.find(v => v.lang.includes('es') && (v.name.includes('Pablo') || v.name.includes('Raul') || v.name.includes('Jorge') || v.name.includes('Male')));
@@ -375,19 +434,30 @@
             utterance.rate = 1.0;
 
             aplicarEmocion(emocionMantenida);
+            iniciarVariacionAnimacion(emocionMantenida);
 
             let yaTermino = false;
             const finalizar = () => {
                 if (yaTermino) return;
                 yaTermino = true;
+                detenerVariacionAnimacion();
+                if (ignorarOnEnd) { hablando = false; return; }
                 hablando = false;
                 if (enExhibicion) return;
                 programarDormirPorInactividad();
-                programarSiguienteEscucha(900);
+                // Auto-escucha UNA sola vez después de la respuesta
+                if (autoEscuchaPermitida && despierto && !enExhibicion && !modoActivo && !timerEnd) {
+                    autoEscuchaPermitida = false;
+                    setTimeout(() => {
+                        if (despierto && !hablando && !escuchando && !enExhibicion && !modoActivo && !timerEnd) {
+                            iniciarMicrofono();
+                        }
+                    }, 850);
+                }
             };
             utterance.onend = finalizar;
             utterance.onerror = finalizar;
-            setTimeout(finalizar, Math.min(15000, texto.length * 110 + 2500));
+            setTimeout(() => { if (!ignorarOnEnd && hablando) finalizar(); }, Math.min(20000, texto.length * 130 + 4000));
             sintesis.speak(utterance);
         }
 
@@ -411,7 +481,6 @@
 
         function despertar() {
             despierto = true;
-            autoEscucha = true;
             cancelarTemporizadoresDormir();
             avatar.classList.add('despierto');
             textoAyuda.style.display = 'none';
@@ -419,7 +488,7 @@
             jugarExpresion('wake');
             setTimeout(()=>{
                 if (!enExhibicion) {
-                    if (!modoActivo) aplicarEmocion('normal');
+                    if (!modoActivo) jugarExpresion('idle');
                     programarDormirPorInactividad();
                 }
             }, 600);
@@ -428,13 +497,12 @@
         function dormir() {
             if (enExhibicion || modoActivo) return;
             despierto = false;
-            autoEscucha = false;
             detenerMicrofono();
             cancelarTemporizadoresDormir();
             avatar.classList.remove('despierto');
             textoAyuda.style.display = 'block';
             estadoExtra.innerText = '';
-            aplicarEmocion('dormido');
+            jugarExpresion('sleep');
             actualizarRelojSiesta();
         }
 
@@ -446,22 +514,21 @@
             avatar.classList.add('despierto');
             textoAyuda.style.display = 'none';
             estadoExtra.innerText = "🎬 MODO EXHIBICIÓN...";
+            const lista = ['idle','success','smug','wave','wink','bounce','puppy-eyes','think','surprise','love','angry','failure','dizzy','doze','sneeze'];
             let i = 0;
             const intervalo = setInterval(()=>{
-                if (i >= CATALOGO_ANIMACIONES.length) {
+                if (i >= lista.length) {
                     clearInterval(intervalo);
                     enExhibicion = false;
                     estadoExtra.innerText = "✅ Exhibición terminada.";
-                    aplicarEmocion('normal');
+                    jugarExpresion('idle');
                     programarDormirPorInactividad();
-                    programarSiguienteEscucha(800);
                     return;
                 }
-                const item = CATALOGO_ANIMACIONES[i];
-                estadoExtra.innerText = `Animación ${i+1}/${CATALOGO_ANIMACIONES.length}: ${item.nombre}`;
-                jugarExpresion(item.nombre);
+                estadoExtra.innerText = `Animación ${i+1}/${lista.length}: ${lista[i]}`;
+                jugarExpresion(lista[i]);
                 i++;
-            }, 1800);
+            }, 1700);
         }
 
         function probarAnimacionPorFrase(textoUsuario) {
@@ -517,8 +584,8 @@
                 if (hablando) return;
                 escuchando = false;
                 const texto = event.results[0][0].transcript.trim();
-                if (!texto || texto.length < 2) { programarSiguienteEscucha(600); return; }
-                if (esEco(texto)) { programarSiguienteEscucha(600); return; }
+                if (!texto || texto.length < 2) { programarDormirPorInactividad(); return; }
+                if (esEco(texto)) { programarDormirPorInactividad(); return; }
                 estadoExtra.innerText = "Tú: " + texto;
                 cancelarTemporizadoresDormir();
                 const t = texto.toLowerCase();
@@ -531,7 +598,7 @@
                 }
                 if (probarAnimacionPorFrase(texto)) { programarDormirPorInactividad(); return; }
 
-                aplicarEmocion('pensando');
+                jugarExpresion('think');
 
                 try {
                     const respuesta = await fetch(URL_CEREBRO, {
@@ -542,12 +609,11 @@
                     const datos = await respuesta.json();
                     if (datos.detener) { detenerHabla(); return; }
                     const emocionRecibida = datos.emocion || 'normal';
-                    aplicarEmocion(emocionRecibida);
                     if (datos.timer) programarTemporizador(datos.timer);
                     if (datos.respuesta) hablar(datos.respuesta, emocionRecibida);
-                    else { hablando=false; programarDormirPorInactividad(); programarSiguienteEscucha(800); }
+                    else { hablando=false; programarDormirPorInactividad(); }
                 } catch (e) {
-                    aplicarEmocion('triste');
+                    jugarExpresion('failure');
                     hablar("No puedo conectar con mi cerebro en la nube.", 'triste');
                 }
             };
@@ -556,30 +622,29 @@
                 escuchando = false;
                 if (event.error === 'no-speech' || event.error === 'aborted') {
                     programarDormirPorInactividad();
-                    programarSiguienteEscucha(800);
                     return;
                 }
                 if (event.error === 'not-allowed') {
                     hablar("Necesito permiso para el micrófono. Toca la pantalla y permite el micrófono.", 'triste');
                     return;
                 }
-                aplicarEmocion('confundido');
+                jugarExpresion('wary');
                 hablar("No te escuché bien. Toca la pantalla de nuevo.", 'confundido');
             };
 
             reconocimiento.onend = () => {
                 escuchando = false;
-                if (autoEscucha && despierto && !hablando && !enExhibicion && !modoActivo && !timerEnd) {
-                    programarSiguienteEscucha(700);
-                }
+                // NO reiniciar aquí para evitar bucle molesto
             };
 
             try { reconocimiento.start(); } catch (e) { escuchando=false; programarDormirPorInactividad(); }
         }
 
+        // Botón pantalla completa: si está hablando, calla; si no, despierta/escucha
         boton.addEventListener('click', () => {
             if (enExhibicion) return;
-            if (hablando) { detenerHabla(); return; }
+            const hablaSintesis = window.speechSynthesis && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
+            if (hablando || hablaSintesis) { detenerHabla(); return; }
             if (!despierto) {
                 despertar();
                 setTimeout(()=>{ if (despierto && !hablando) iniciarMicrofono(); }, 650);
@@ -592,6 +657,21 @@
             e.stopPropagation();
             detenerHabla();
         });
+
+        // Polling de recordatorios
+        async function revisarRecordatorios() {
+            try {
+                const resp = await fetch(URL_RECORDATORIOS);
+                const data = await resp.json();
+                const lista = data.recordatorios || [];
+                if (lista.length > 0 && !hablando && !enExhibicion) {
+                    if (!despierto) despertar();
+                    const msg = "Recordatorio: " + lista.join(". ");
+                    setTimeout(() => hablar(msg, 'feliz'), 400);
+                }
+            } catch (e) {}
+        }
+        setInterval(revisarRecordatorios, 20000);
 
         aplicarEmocion('dormido');
     </script>
