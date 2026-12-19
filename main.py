@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
-import os, json, random, re, urllib.request
+import os, json, random, re, urllib.request, time as time_mod
 from datetime import datetime, timedelta, timezone, date
 from google import genai
 from groq import Groq
@@ -33,7 +33,6 @@ def fb_get(path):
             return json.loads(r.read().decode("utf-8"))
     except Exception as e:
         FB_LAST_ERROR = f"GET {path}: {e}"
-        print("FB GET error:", path, e)
         return None
 
 def fb_put(path, data):
@@ -49,7 +48,6 @@ def fb_put(path, data):
             return json.loads(r.read().decode("utf-8"))
     except Exception as e:
         FB_LAST_ERROR = f"PUT {path}: {e}"
-        print("FB PUT error:", path, e)
         return None
 
 def fb_post(path, data):
@@ -65,7 +63,6 @@ def fb_post(path, data):
             return json.loads(r.read().decode("utf-8"))
     except Exception as e:
         FB_LAST_ERROR = f"POST {path}: {e}"
-        print("FB POST error:", path, e)
         return None
 
 def fb_delete(path):
@@ -77,7 +74,6 @@ def fb_delete(path):
             return json.loads(r.read().decode("utf-8"))
     except Exception as e:
         FB_LAST_ERROR = f"DELETE {path}: {e}"
-        print("FB DELETE error:", path, e)
         return None
 
 app = FastAPI()
@@ -105,7 +101,6 @@ def contexto_temporal():
     hora_txt = ahora.strftime("%H:%M")
 
     hoy = ahora.date()
-
     if hoy.month == 1 and hoy.day == 1:
         dias_anio = 0
     else:
@@ -151,14 +146,14 @@ REGLA CRÍTICA DE CONOCIMIENTO:
 
 REGLA DE FAMILIA Y FECHAS:
 - Usa SIEMPRE los DATOS DE LA FAMILIA que se te dan abajo, textualmente.
-- Si te preguntan la edad de un miembro, responde con el campo edad tal cual aparece (ejemplo: "2 años y medio").
-- Si te preguntan cuántos días faltan para un cumpleaños, usa el número exacto que aparece entre paréntesis en los datos.
+- Si te preguntan la edad de un miembro, responde con el campo edad tal cual aparece.
+- Si te preguntan cuántos días faltan para un cumpleaños, usa el número exacto que aparece entre paréntesis.
 - Si te preguntan la fecha de cumpleaños, usa el campo cumple.
 - Si te preguntan si hoy es feriado, revisa la lista de feriados de Bolivia y la fecha actual.
 
 REGLA DE RESPUESTA:
-- Responde de forma concisa: máximo 2 oraciones (o 1 si es simple). No des vueltas.
-- Evita hacer preguntas de vuelta innecesarias para no crear bucles de conversación.
+- Responde conciso: máximo 2 oraciones (o 1 si es simple). Sin vueltas.
+- Evita hacer preguntas de vuelta innecesarias para no crear bucles.
 - Decide la extensión solo si te piden explícitamente una historia o explicación detallada.
 - Si te piden chiste, adivinanza, cuento, dato curioso o "sorpréndeme", invéntalo o recuérdalo con tu estilo, variado y breve.
 - Si te piden hablarle a Pablito, usa emoción "bebe", háblale tierno y menciona un animalito diferente cada vez con su sonido.
@@ -180,7 +175,6 @@ PISTAS_LORE = [
     "A veces siento que alguien me construyó con las manos... alguien que se parece a Bill.",
 ]
 
-LISTA_COMPRAS = []
 HISTORIAL_CHAT = []
 
 class Pregunta(BaseModel):
@@ -271,46 +265,26 @@ def formatear_familia_para_prompt(familia_fb):
         )
     return texto
 
-MODELOS_GEMINI = [
-    "gemini-3.5-flash-lite",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash"
-]
+MODELOS_GEMINI = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
 
 def llamar_gemini(prompt):
-    if not client_gemini:
-        return None
+    if not client_gemini: return None
     for modelo in MODELOS_GEMINI:
         if types is not None:
             try:
-                config = types.GenerateContentConfig(
-                    tools=[types.Tool(google_search=types.GoogleSearch())]
-                )
-                r = client_gemini.models.generate_content(
-                    model=modelo,
-                    contents=prompt,
-                    config=config
-                )
-                if r and r.text:
-                    return r.text
-            except Exception:
-                pass
+                config = types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())])
+                r = client_gemini.models.generate_content(model=modelo, contents=prompt, config=config)
+                if r and r.text: return r.text
+            except Exception: pass
         try:
-            r = client_gemini.models.generate_content(
-                model=modelo,
-                contents=prompt
-            )
-            if r and r.text:
-                return r.text
-        except Exception:
-            continue
+            r = client_gemini.models.generate_content(model=modelo, contents=prompt)
+            if r and r.text: return r.text
+        except Exception: continue
     return None
 
 def llamar_groq(prompt):
-    if not client_groq:
-        return None
-    modelos = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
-    for modelo in modelos:
+    if not client_groq: return None
+    for modelo in ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]:
         try:
             chat = client_groq.chat.completions.create(
                 messages=[{"role": "user", "content": prompt}],
@@ -320,8 +294,7 @@ def llamar_groq(prompt):
             )
             if chat and chat.choices and chat.choices[0].message.content:
                 return chat.choices[0].message.content
-        except Exception:
-            pass
+        except Exception: pass
         try:
             chat = client_groq.chat.completions.create(
                 messages=[{"role": "user", "content": prompt}],
@@ -329,76 +302,106 @@ def llamar_groq(prompt):
             )
             if chat and chat.choices and chat.choices[0].message.content:
                 return chat.choices[0].message.content
-        except Exception:
-            continue
+        except Exception: continue
     return None
 
 def pensar_ia(prompt):
-    r = llamar_gemini(prompt)
-    if r:
-        return r
-    return llamar_groq(prompt)
+    return llamar_gemini(prompt) or llamar_groq(prompt)
 
 def parsear_json_ia(texto, default_resp="Aquí estoy."):
-    if not texto:
-        return default_resp, "normal"
+    if not texto: return default_resp, "normal"
     crudo = texto.strip().replace("```json", "").replace("```", "").strip()
     match = re.search(r'\{.*\}', crudo, re.DOTALL)
     if match:
         try:
             d = json.loads(match.group(0))
             return limpiar_texto(d.get("respuesta", default_resp)), d.get("emocion", "normal")
-        except Exception:
-            pass
+        except Exception: pass
     return limpiar_texto(crudo), "normal"
-
-def obtener_clima():
-    try:
-        url = "https://api.open-meteo.com/v1/forecast?latitude=-17.7833&longitude=-63.1821&current_weather=true&timezone=America/La_Paz"
-        with urllib.request.urlopen(url, timeout=5) as resp:
-            data = json.loads(resp.read().decode())
-        cw = data["current_weather"]
-        temp = cw["temperature"]
-        code = cw["weathercode"]
-        desc = {
-            0: "despejado", 1: "mayormente despejado", 2: "parcialmente nublado", 3: "nublado",
-            45: "niebla", 48: "niebla helada", 51: "llovizna", 53: "llovizna", 55: "llovizna",
-            61: "lluvia ligera", 63: "lluvia", 65: "lluvia fuerte",
-            71: "nieve ligera", 73: "nieve", 75: "nieve fuerte",
-            80: "chubascos", 81: "chubascos", 82: "chubascos fuertes",
-            95: "tormenta", 96: "tormenta con granizo", 99: "tormenta fuerte"
-        }.get(code, "variable")
-        return f"En Santa Cruz está {desc}, con {temp:.0f} grados."
-    except Exception:
-        return "No se pudo obtener el clima."
-
-def obtener_noticias():
-    try:
-        url = "https://news.google.com/rss?hl=es-419&gl=BO&ceid=BO:es-419"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 TitiBot"})
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            xml = resp.read().decode("utf-8", errors="ignore")
-        titulos = re.findall(r'<title><!\[CDATA\[(.*?)\]\]></title>', xml)
-        if not titulos:
-            titulos = re.findall(r'<title>(.*?)</title>', xml)
-        limpios = []
-        for tit in titulos:
-            tit = re.sub(r'<.*?>', '', tit).strip()
-            if tit and "Google Noticias" not in tit:
-                limpios.append(tit)
-        if limpios:
-            return ". ".join(limpios[:5]) + "."
-    except Exception:
-        pass
-    return "No se pudieron obtener noticias."
 
 def es_negacion(texto):
     t = texto.lower().strip()
-    return any(n in t for n in [
-        "no quiero", "no me digas", "no me des", "no pongas", "no actives",
-        "no hagas", "no repartas", "no me cuentes", "no me pongas",
-        "cancela", "quita", "olvida", "ya no"
-    ]) or t.startswith("no ")
+    return any(n in t for n in ["no quiero", "no me digas", "no me des", "no pongas", "no actives", "no hagas", "no repartas", "no me cuentes", "no me pongas", "cancela", "quita", "olvida", "ya no"]) or t.startswith("no ")
+
+# ==========================================
+# LISTAS EN FIREBASE
+# ==========================================
+def normalizar_lista(nombre):
+    if not nombre: return "compras"
+    n = nombre.lower().strip()
+    n = re.sub(r'^(de|del|la|el|mi|nuestra|los|las)\s+', '', n)
+    n = re.sub(r'[^a-z0-9áéíóúñ_ ]', '', n)
+    n = n.replace(' ', '_')
+    return n or "compras"
+
+def obtener_lista(nombre):
+    key = normalizar_lista(nombre)
+    datos = fb_get(f"listas/{key}")
+    if isinstance(datos, list): return key, datos
+    if isinstance(datos, dict): return key, list(datos.values())
+    return key, []
+
+def guardar_lista(nombre, items):
+    key = normalizar_lista(nombre)
+    fb_put(f"listas/{key}", items)
+    return key
+
+# ==========================================
+# RECORDATORIOS EN FIREBASE
+# ==========================================
+MESES = {"enero":1,"febrero":2,"marzo":3,"abril":4,"mayo":5,"junio":6,"julio":7,"agosto":8,"septiembre":9,"octubre":10,"noviembre":11,"diciembre":12}
+
+def parsear_recordatorio(texto):
+    t = texto.lower()
+    if not any(k in t for k in ["recuérdame", "recuerdame", "avísame", "avisame", "alarma"]):
+        return None
+
+    ahora = ahora_bo()
+    dt = None
+
+    # 1) en X minutos/segundos/horas
+    m = re.search(r'en\s+(\d+)\s*(minutos?|min|segundos?|seg|horas?|h)', t)
+    if m:
+        n = int(m.group(1))
+        u = m.group(2)
+        if u.startswith("seg"): dt = ahora + timedelta(seconds=n)
+        elif u.startswith("h"): dt = ahora + timedelta(hours=n)
+        else: dt = ahora + timedelta(minutes=n)
+
+    # 2) a las HH(:MM)? (am/pm/mañana/tarde/noche)
+    if dt is None:
+        m = re.search(r'(mañana|hoy|pasado\s+mañana)?\s*a\s+las\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm|de\s+la\s+mañana|de\s+la\s+tarde|de\s+la\s+noche)?', t)
+        if m:
+            pref, hh, mm, suf = m.group(1), int(m.group(2)), int(m.group(3) or 0), (m.group(4) or "")
+            if hh < 1 or hh > 23 or mm < 0 or mm > 59:
+                return None
+            suf_norm = suf.replace(" ", "")
+            if ("pm" in suf_norm or "tarde" in suf_norm or "noche" in suf_norm) and hh < 12:
+                hh += 12
+            if ("am" in suf_norm or "mañana" in suf_norm) and hh == 12:
+                hh = 0
+            base = ahora.replace(hour=hh, minute=mm, second=0, microsecond=0)
+            if pref and "pasado" in pref:
+                base = base + timedelta(days=2)
+            elif pref and "mañana" in pref:
+                base = base + timedelta(days=1)
+            elif base <= ahora:
+                base = base + timedelta(days=1)
+            dt = base
+
+    if dt is None:
+        return None
+
+    # Extraer mensaje limpio
+    msg = texto
+    msg = re.sub(r'^\s*(oye\s+)?titi[,:]?\s*', '', msg, flags=re.IGNORECASE)
+    msg = re.sub(r'\b(recuérdame|recuerdame|avísame|avisame|alarma|por favor)\b', '', msg, flags=re.IGNORECASE)
+    msg = re.sub(r'\ben\s+\d+\s*(minutos?|min|segundos?|seg|horas?|h)\b', '', msg, flags=re.IGNORECASE)
+    msg = re.sub(r'\b(mañana|hoy|pasado\s+mañana)?\s*a\s+las\s+\d{1,2}(?::\d{2})?\s*(am|pm|de\s+la\s+mañana|de\s+la\s+tarde|de\s+la\s+noche)?\b', '', msg, flags=re.IGNORECASE)
+    msg = re.sub(r'\s+', ' ', msg).strip(' ,.:;¡!¿?')
+    if not msg:
+        msg = "Recordatorio"
+    return msg, dt
 
 @app.get("/", response_class=HTMLResponse)
 def leer_cara():
@@ -426,22 +429,32 @@ def debug_firebase():
         "db_url": DB_URL,
         "conexion_ok": FB_LAST_ERROR == "",
         "ultimo_error": FB_LAST_ERROR or "ninguno",
-        "miembros_en_db": len(fam) if isinstance(fam, dict) else 0,
-        "tipo_respuesta": str(type(fam))
+        "miembros_en_db": len(fam) if isinstance(fam, dict) else 0
     }
 
 @app.get("/init_familia")
 def init_familia():
-    global FB_LAST_ERROR
-    FB_LAST_ERROR = ""
     res = fb_put("familia", FAMILIA_COMPLETA)
     if res is not None:
         return {"ok": True, "mensaje": f"Se cargaron {len(FAMILIA_COMPLETA)} miembros en Firebase"}
     return {"ok": False, "error": "No se pudo escribir en Firebase", "detalle": FB_LAST_ERROR}
 
+@app.get("/recordatorios_pendientes")
+def recordatorios_pendientes():
+    datos = fb_get("recordatorios") or {}
+    ahora_ts = int(ahora_bo().timestamp())
+    pendientes = []
+    if isinstance(datos, dict):
+        for k, v in datos.items():
+            if isinstance(v, dict) and not v.get("disparado"):
+                ts = v.get("timestamp", 0)
+                if ts <= ahora_ts:
+                    fb_put(f"recordatorios/{k}/disparado", True)
+                    pendientes.append(v.get("mensaje", "Recordatorio"))
+    return {"recordatorios": pendientes}
+
 @app.post("/preguntar")
 def preguntar(p: Pregunta):
-    global LISTA_COMPRAS
     texto = p.texto.strip()
     t = texto.lower()
 
@@ -462,38 +475,85 @@ def preguntar(p: Pregunta):
 
     negado = es_negacion(texto)
 
-    # Lista de compras (funcional)
+    # Recordatorios
     if not negado:
+        rec = parsear_recordatorio(texto)
+        if rec:
+            msg, dt = rec
+            ts = int(dt.timestamp())
+            fb_post("recordatorios", {
+                "mensaje": msg,
+                "fecha_hora": dt.isoformat(),
+                "timestamp": ts,
+                "disparado": False
+            })
+            fecha_legible = dt.strftime("%d/%m/%Y %H:%M")
+            return {"respuesta": f"Listo, te recordaré: {msg}, el {fecha_legible}.", "emocion": "feliz"}
+
+    # Listas en Firebase
+    if not negado:
+        # Agregar a lista
         if any(k in t for k in ["agrega", "añade", "apunta", "pon"]) and "lista" in t:
             if any(w in t for w in ["cumpleaños", "familia", "datos", "miembros"]):
-                return {"respuesta": "No puedo agregar cumpleaños ni datos de familia a la lista.", "emocion": "normal"}
-            m = re.search(r'(?:agrega|añade|apunta|pon)\s+(.+?)\s+(?:a la lista|en la lista)?$', texto, re.IGNORECASE)
+                return {"respuesta": "No puedo agregar cumpleaños ni datos de familia a una lista.", "emocion": "normal"}
+            m = re.search(r'(?:agrega|añade|apunta|pon)\s+(.+?)\s+(?:a|en)\s+(?:la\s+)?lista(?:\s+(?:de\s+|del\s+)?(.+))?$', texto, re.IGNORECASE)
             if m:
                 item = m.group(1).strip()
-                LISTA_COMPRAS.append(item)
-                return {"respuesta": f"Listo, agregué {item} a la lista.", "emocion": "feliz"}
+                item = re.sub(r'^(el|la|los|las|un|una)\s+', '', item, flags=re.IGNORECASE).strip()
+                nombre = normalizar_lista(m.group(2))
+                key, items = obtener_lista(nombre)
+                items.append(item)
+                guardar_lista(nombre, items)
+                return {"respuesta": f"Listo, agregué {item} a la lista {key}.", "emocion": "feliz"}
 
-        if "qué hay en la lista" in t or "muéstrame la lista" in t or "ver la lista" in t:
-            if LISTA_COMPRAS:
-                return {"respuesta": "En la lista está: " + ", ".join(LISTA_COMPRAS) + ".", "emocion": "normal"}
-            return {"respuesta": "La lista está vacía.", "emocion": "confundido"}
+        # Ver lista
+        if any(k in t for k in ["qué hay en", "que hay en", "muéstrame", "muestrame", "ver", "dime"]) and "lista" in t:
+            m = re.search(r'lista(?:\s+(?:de\s+|del\s+)?(.+))?$', t)
+            nombre = normalizar_lista(m.group(1) if m else "compras")
+            key, items = obtener_lista(nombre)
+            if items:
+                return {"respuesta": f"En la lista {key} está: " + ", ".join(items) + ".", "emocion": "normal"}
+            return {"respuesta": f"La lista {key} está vacía.", "emocion": "confundido"}
 
-        if ("borra" in t or "vacía" in t or "vacia" in t or "elimina" in t or "limpia" in t) and "lista" in t:
+        # Borrar ítem de lista
+        if any(k in t for k in ["borra", "quita", "elimina", "saca"]) and "de la lista" in t:
             if any(w in t for w in ["cumpleaños", "familia", "datos", "miembros"]):
-                return {"respuesta": "No puedo borrar datos de familia ni cumpleaños. Solo borro la lista de compras.", "emocion": "normal"}
-            LISTA_COMPRAS.clear()
-            return {"respuesta": "Listo, borré solo la lista de compras.", "emocion": "feliz"}
+                return {"respuesta": "No puedo borrar datos de familia ni cumpleaños. Solo borro ítems de listas.", "emocion": "normal"}
+            m = re.search(r'(?:borra|quita|elimina|saca)\s+(.+?)\s+de\s+(?:la\s+)?lista(?:\s+(?:de\s+|del\s+)?(.+))?$', texto, re.IGNORECASE)
+            if m:
+                item = m.group(1).strip()
+                item = re.sub(r'^(el|la|los|las|un|una)\s+', '', item, flags=re.IGNORECASE).strip()
+                nombre = normalizar_lista(m.group(2) if m.group(2) else "compras")
+                key, items = obtener_lista(nombre)
+                items_filtrados = [x for x in items if x.lower() != item.lower()]
+                guardar_lista(nombre, items_filtrados)
+                if len(items_filtrados) < len(items):
+                    return {"respuesta": f"Listo, borré {item} de la lista {key}.", "emocion": "feliz"}
+                return {"respuesta": f"No encontré {item} en la lista {key}.", "emocion": "confundido"}
 
-        # Temporizador
-        m = re.search(r'temporizador(?:\s+de)?\s+(\d+)\s*minutos?', t)
-        if m:
-            mins = int(m.group(1))
-            return {"respuesta": f"Temporizador de {mins} minutos iniciado.", "emocion": "feliz", "timer": mins * 60}
+        # Vaciar lista completa
+        if any(k in t for k in ["borra", "vacía", "vacia", "limpia", "elimina"]) and "lista" in t and " de la " not in t:
+            if any(w in t for w in ["cumpleaños", "familia", "datos", "miembros"]):
+                return {"respuesta": "No puedo borrar datos de familia ni cumpleaños. Solo borro la lista de compras u otra lista.", "emocion": "normal"}
+            m = re.search(r'lista(?:\s+(?:de\s+|del\s+)?(.+))?$', t)
+            nombre = normalizar_lista(m.group(1) if m else "compras")
+            guardar_lista(nombre, [])
+            return {"respuesta": f"Listo, vacié la lista {nombre}.", "emocion": "feliz"}
+
+    # Temporizador flexible
+    if not negado:
+        m = re.search(r'temporizador(?:\s+de)?\s*(?:(\d+)\s*(?:minutos?|min))?\s*(?:y\s*)?(?:(\d+)\s*(?:segundos?|seg))?', t)
+        if m and (m.group(1) or m.group(2)):
+            mins = int(m.group(1) or 0)
+            segs = int(m.group(2) or 0)
+            total = mins * 60 + segs
+            if total > 0:
+                return {"respuesta": f"Temporizador de {mins} min {segs} seg iniciado.", "emocion": "feliz", "timer": total}
 
         if "modo concentración" in t or "modo concentracion" in t:
             return {"respuesta": "Modo concentración por 25 minutos.", "emocion": "normal", "timer": 1500}
 
-    # Contexto externo (clima / noticias) para que la IA responda natural
+    # Contexto externo
     contexto_extra = ""
     if not negado:
         if any(k in t for k in ["clima", "tiempo"]):
@@ -514,7 +574,7 @@ def preguntar(p: Pregunta):
 
     {FESTIVIDADES_TEXTO}
 
-    PISTAS DEL LORE (para cuando pidan una pista del futuro):
+    PISTAS DEL LORE:
     {pistas_texto}
 
     {contexto_extra}
@@ -524,16 +584,10 @@ def preguntar(p: Pregunta):
 
     Instrucciones finales:
     - Responde con tu personalidad de niño robot, conciso (máximo 2 oraciones), sin vueltas.
-    - Si te piden hablarle a Pablito, usa emoción "bebe" y menciona un animalito diferente con su sonido.
-    - Si te piden una pista del futuro, elige una pista del lore y usa emoción "glitch".
-    - Si te piden modo fiesta/navidad/asco, usa emoción "fiesta"/"navidad"/"vomito".
-    - Si te piden chiste, adivinanza, cuento, dato curioso o sorpréndeme, invéntalo o recuérdalo variado y breve.
     - Usa los DATOS DE LA FAMILIA textualmente para edad, cumpleaños, días faltantes, gustos y salud.
-    - Elige emoción VARIADA según el contenido. No uses siempre normal o feliz.
-    - Nunca digas que estás programado ni que tus respuestas están programadas.
-    - Devuelve SOLO un JSON válido con este formato:
-      {{"respuesta":"...","emocion":"..."}}
-    - Emociones permitidas: normal, feliz, sorpresa, amor, enojado, triste, confundido, pensando, guino, presumido, saludo, reverencia, afirmar, negar, inspeccionar, sacudida, baile, tierno, divertido, fiesta, navidad, bebe, vomito, glitch.
+    - Elige emoción VARIADA según el contenido.
+    - Devuelve SOLO un JSON válido: {{"respuesta":"...","emocion":"..."}}
+    - Emociones: normal, feliz, sorpresa, amor, enojado, triste, confundido, pensando, guino, presumido, saludo, reverencia, afirmar, negar, inspeccionar, sacudida, baile, tierno, divertido, fiesta, navidad, bebe, vomito, glitch.
 
     Usuario dice: {texto}
     """
@@ -541,3 +595,44 @@ def preguntar(p: Pregunta):
     resp, emoc = parsear_json_ia(crudo, "Ups, tuve un pequeño cortocircuito. ¿Me repites?")
     agregar_historial(texto, resp)
     return {"respuesta": resp, "emocion": emoc}
+
+FAMILIA_COMPLETA = {
+    "abuelo_negro": {"nombre": "Carlos", "apodo": "Negro", "rol": "Abuelo", "cumple": "01-01", "edad": 62, "gustos": "autos, fútbol, Oriente Petrolero", "salud": "diabético", "tono": "respetuoso, inteligente, humor seco"},
+    "abuela_goyita": {"nombre": "Gregoria", "apodo": "Goyita", "rol": "Abuela", "cumple": "09-03", "edad": 63, "gustos": "maestra, joyas, escuchar a todos", "salud": "artritis", "tono": "cariñoso, pausado"},
+    "pogua": {"nombre": "Luis Carlos", "apodo": "Pogua", "rol": "Hermano mayor", "cumple": "17-09", "edad": 41, "gustos": "fútbol, Oriente Petrolero, Selección Boliviana", "salud": "ninguna", "tono": "compañero de equipo"},
+    "gorda": {"nombre": "Mariela", "apodo": "Gorda", "rol": "Hermana mayor", "cumple": "09-02", "edad": 40, "gustos": "ropa, casa limpia, comunicación social", "salud": "ninguna", "tono": "organizado, servicial"},
+    "carlota": {"nombre": "Carla", "apodo": "Carlota", "rol": "Hermana del medio", "cumple": "24-11", "edad": 38, "gustos": "manualidades, inglés, administrar la casa", "salud": "ninguna", "tono": "eficiente, práctica"},
+    "negra": {"nombre": "Maira", "apodo": "Negra", "rol": "Hermana menor", "cumple": "01-01", "edad": 37, "gustos": "política, redes sociales, hacer todo sola", "salud": "ninguna", "tono": "directo, respetuoso, sin infantilizar"},
+    "bill": {"nombre": "Carlos", "apodo": "Bill", "rol": "Hermano menor (creador)", "cumple": "18-04", "edad": 31, "gustos": "tecnología, historia, datos curiosos, Oriente Petrolero", "salud": "ninguna", "tono": "cómplice tecnológico, curioso"},
+    "flavita": {"nombre": "Flavia", "apodo": "Flavita", "rol": "Nieta mayor", "cumple": "21-07", "edad": 15, "gustos": "maquillaje, moda, guitarra acústica", "salud": "ninguna", "tono": "relajado, amistoso"},
+    "nachita": {"nombre": "Mia Nazaret", "apodo": "Nachita", "rol": "Nieta del medio", "cumple": "31-07", "edad": 11, "gustos": "K-pop, violín, baile", "salud": "ninguna", "tono": "juguetón, rápido, amistoso"},
+    "pablito": {"nombre": "Luis Pablo", "apodo": "Pablito", "rol": "Nieto menor", "cumple": "02-10", "edad": "2 años y medio", "gustos": "pelota, caminar, canciones infantiles, animales, números", "salud": "ninguna", "tono": "modo bebé: voz suave, verde, canciones"},
+    "bebo": {"nombre": "Alan", "apodo": "Bebo", "rol": "Esposo de Mariela", "cumple": "05-06", "edad": 38, "gustos": "periodismo deportivo, comunicación social", "salud": "ninguna", "tono": "deportivo, directo"}
+}
+
+# Funciones clima/noticias usadas arriba
+def obtener_clima():
+    try:
+        url = "https://api.open-meteo.com/v1/forecast?latitude=-17.7833&longitude=-63.1821&current_weather=true&timezone=America/La_Paz"
+        with urllib.request.urlopen(url, timeout=5) as resp:
+            data = json.loads(resp.read().decode())
+        cw = data["current_weather"]
+        temp = cw["temperature"]
+        code = cw["weathercode"]
+        desc = {0:"despejado",1:"mayormente despejado",2:"parcialmente nublado",3:"nublado",45:"niebla",48:"niebla helada",51:"llovizna",53:"llovizna",55:"llovizna",61:"lluvia ligera",63:"lluvia",65:"lluvia fuerte",71:"nieve ligera",73:"nieve",75:"nieve fuerte",80:"chubascos",81:"chubascos",82:"chubascos fuertes",95:"tormenta",96:"tormenta con granizo",99:"tormenta fuerte"}.get(code,"variable")
+        return f"En Santa Cruz está {desc}, con {temp:.0f} grados."
+    except Exception:
+        return "No se pudo obtener el clima."
+
+def obtener_noticias():
+    try:
+        url = "https://news.google.com/rss?hl=es-419&gl=BO&ceid=BO:es-419"
+        req = urllib.request.Request(url, headers={"User-Agent":"Mozilla/5.0 TitiBot"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            xml = resp.read().decode("utf-8", errors="ignore")
+        titulos = re.findall(r'<title><!\[CDATA\[(.*?)\]\]></title>', xml) or re.findall(r'<title>(.*?)</title>', xml)
+        limpios = [re.sub(r'<.*?>','',x).strip() for x in titulos if x and "Google Noticias" not in x]
+        if limpios:
+            return ". ".join(limpios[:5]) + "."
+    except Exception: pass
+    return "No se pudieron obtener noticias."
