@@ -356,6 +356,20 @@ def listar_recordatorios():
     items.sort(key=lambda x: x.get("timestamp",0))
     return items
 
+FAMILIA_COMPLETA = {
+    "abuelo_negro": {"nombre":"Carlos","apodo":"Negro","rol":"Abuelo","cumple":"01-01","edad":62,"gustos":"autos, fútbol, Oriente Petrolero","salud":"diabético","tono":"respetuoso, inteligente, humor seco"},
+    "abuela_goyita": {"nombre":"Gregoria","apodo":"Goyita","rol":"Abuela","cumple":"09-03","edad":63,"gustos":"maestra, joyas, escuchar a todos","salud":"artritis","tono":"cariñoso, pausado"},
+    "pogua": {"nombre":"Luis Carlos","apodo":"Pogua","rol":"Hermano mayor","cumple":"17-09","edad":41,"gustos":"fútbol, Oriente Petrolero, Selección Boliviana","salud":"ninguna","tono":"compañero de equipo"},
+    "gorda": {"nombre":"Mariela","apodo":"Gorda","rol":"Hermana mayor","cumple":"09-02","edad":40,"gustos":"ropa, casa limpia, comunicación social","salud":"ninguna","tono":"organizado, servicial"},
+    "carlota": {"nombre":"Carla","apodo":"Carlota","rol":"Hermana del medio","cumple":"24-11","edad":38,"gustos":"manualidades, inglés, administrar la casa","salud":"ninguna","tono":"eficiente, práctica"},
+    "negra": {"nombre":"Maira","apodo":"Negra","rol":"Hermana menor","cumple":"01-01","edad":37,"gustos":"política, redes sociales, hacer todo sola","salud":"ninguna","tono":"directo, respetuoso, sin infantilizar"},
+    "bill": {"nombre":"Carlos","apodo":"Bill","rol":"Hermano menor (creador)","cumple":"18-04","edad":31,"gustos":"tecnología, historia, datos curiosos, Oriente Petrolero","salud":"ninguna","tono":"cómplice tecnológico, curioso"},
+    "flavita": {"nombre":"Flavia","apodo":"Flavita","rol":"Nieta mayor","cumple":"21-07","edad":15,"gustos":"maquillaje, moda, guitarra acústica","salud":"ninguna","tono":"relajado, amistoso"},
+    "nachita": {"nombre":"Mia Nazaret","apodo":"Nachita","rol":"Nieta del medio","cumple":"31-07","edad":11,"gustos":"K-pop, violín, baile","salud":"ninguna","tono":"juguetón, rápido, amistoso"},
+    "pablito": {"nombre":"Luis Pablo","apodo":"Pablito","rol":"Nieto menor","cumple":"02-10","edad":"2 años y medio","gustos":"pelota, caminar, canciones infantiles, animales, números","salud":"ninguna","tono":"modo bebé: voz suave, verde, canciones"},
+    "bebo": {"nombre":"Alan","apodo":"Bebo","rol":"Esposo de Mariela","cumple":"05-06","edad":38,"gustos":"periodismo deportivo, comunicación social","salud":"ninguna","tono":"deportivo, directo"}
+}
+
 @app.get("/", response_class=HTMLResponse)
 def leer_cara():
     with open("index.html","r",encoding="utf-8") as f: return f.read()
@@ -419,20 +433,31 @@ def preguntar(p: Pregunta):
 
     negado = es_negacion(texto)
 
-    # Cámara / fotos
+    # Cámara / fotos / ráfaga
     if not negado:
+        # Detectar "X fotos" o modo ráfaga
+        m_fotos = re.search(r'(?:saca|toma|haz)\s+(\d+)\s+fotos?', t)
+        if ("rafaga" in t or "ráfaga" in t) or m_fotos:
+            cantidad = 5
+            if m_fotos:
+                cantidad = max(2, min(10, int(m_fotos.group(1))))
+            camara = "user" if any(w in t for w in ["frontal","selfie","delantera"]) else "environment"
+            return {"respuesta": f"Modo ráfaga activado: {cantidad} fotos. ¡Sonrían!","emocion":"feliz",
+                    "accion":"tomar_rafaga","cuenta":7,"camara":camara,"cantidad":cantidad,"intervalo":1.5}
+
         if any(k in t for k in ["saca una foto","saca foto","toma una foto","tómanos una foto","tomanos una foto","haz una foto","hazme una foto","foto familiar","selfie","toma foto"]):
             camara = "user" if any(w in t for w in ["frontal","selfie","delantera"]) else "environment"
-            return {"respuesta":"¡Sonrían! Foto en 5 segundos.","emocion":"feliz","accion":"tomar_foto","cuenta":5,"camara":camara}
+            return {"respuesta":"¡Sonrían! Foto en 7 segundos.","emocion":"feliz","accion":"tomar_foto","cuenta":7,"camara":camara}
+
         if any(k in t for k in ["abre la cámara","abrir cámara","prende la cámara","abre cámara"]):
             camara = "user" if any(w in t for w in ["frontal","selfie","delantera"]) else "environment"
             return {"respuesta":"Abriendo la cámara.","emocion":"feliz","accion":"abrir_camara","camara":camara}
 
-    # Listar recordatorios bajo pedido
-    if not negado and any(k in t for k in ["qué recordatorios tengo","que recordatorios tengo","muéstrame los recordatorios","muestrame los recordatorios","mis recordatorios","lista de recordatorios","qué alarmas tengo","que alarmas tengo"]):
+    # Listar recordatorios
+    if not negado and any(k in t for k in ["recordatorio","recordatorios","alarma","alarmas"]) and any(k in t for k in ["muestra","muéstrame","muestrame","ver","lista","tengo","pendientes","qué","que","cuáles","cuales"]):
         recs = listar_recordatorios()
         if not recs:
-            return {"respuesta":"No tienes recordatorios pendientes.","emocion":"normal"}
+            return {"respuesta":"No tienes recordatorios pendientes.","emocion":"normal","mostrar_recordatorios":True,"recordatorios":[]}
         partes = []
         for r in recs[:10]:
             msg = r.get("mensaje","Recordatorio")
@@ -452,7 +477,7 @@ def preguntar(p: Pregunta):
             fecha_legible = dt.strftime("%d/%m/%Y %H:%M")
             return {"respuesta": f"Listo, te recordaré: {msg}, el {fecha_legible}.","emocion":"feliz"}
 
-    # Listas en Firebase
+    # Listas
     if not negado:
         if any(k in t for k in ["agrega","añade","apunta","pon"]) and "lista" in t:
             if any(w in t for w in ["cumpleaños","familia","datos","miembros"]):
@@ -493,7 +518,7 @@ def preguntar(p: Pregunta):
             guardar_lista(nombre, [])
             return {"respuesta": f"Listo, vacié la lista {nombre}.","emocion":"feliz"}
 
-    # Temporizador flexible
+    # Temporizador
     if not negado:
         m = re.search(r'temporizador(?:\s+de)?\s*(?:(\d+)\s*(?:minutos?|min))?\s*(?:y\s*)?(?:(\d+)\s*(?:segundos?|seg))?', t)
         if m and (m.group(1) or m.group(2)):
@@ -546,17 +571,3 @@ def preguntar(p: Pregunta):
     resp, emoc = parsear_json_ia(crudo, "Ups, tuve un pequeño cortocircuito. ¿Me repites?")
     agregar_historial(texto, resp)
     return {"respuesta": resp, "emocion": emoc}
-
-FAMILIA_COMPLETA = {
-    "abuelo_negro": {"nombre":"Carlos","apodo":"Negro","rol":"Abuelo","cumple":"01-01","edad":62,"gustos":"autos, fútbol, Oriente Petrolero","salud":"diabético","tono":"respetuoso, inteligente, humor seco"},
-    "abuela_goyita": {"nombre":"Gregoria","apodo":"Goyita","rol":"Abuela","cumple":"09-03","edad":63,"gustos":"maestra, joyas, escuchar a todos","salud":"artritis","tono":"cariñoso, pausado"},
-    "pogua": {"nombre":"Luis Carlos","apodo":"Pogua","rol":"Hermano mayor","cumple":"17-09","edad":41,"gustos":"fútbol, Oriente Petrolero, Selección Boliviana","salud":"ninguna","tono":"compañero de equipo"},
-    "gorda": {"nombre":"Mariela","apodo":"Gorda","rol":"Hermana mayor","cumple":"09-02","edad":40,"gustos":"ropa, casa limpia, comunicación social","salud":"ninguna","tono":"organizado, servicial"},
-    "carlota": {"nombre":"Carla","apodo":"Carlota","rol":"Hermana del medio","cumple":"24-11","edad":38,"gustos":"manualidades, inglés, administrar la casa","salud":"ninguna","tono":"eficiente, práctica"},
-    "negra": {"nombre":"Maira","apodo":"Negra","rol":"Hermana menor","cumple":"01-01","edad":37,"gustos":"política, redes sociales, hacer todo sola","salud":"ninguna","tono":"directo, respetuoso, sin infantilizar"},
-    "bill": {"nombre":"Carlos","apodo":"Bill","rol":"Hermano menor (creador)","cumple":"18-04","edad":31,"gustos":"tecnología, historia, datos curiosos, Oriente Petrolero","salud":"ninguna","tono":"cómplice tecnológico, curioso"},
-    "flavita": {"nombre":"Flavia","apodo":"Flavita","rol":"Nieta mayor","cumple":"21-07","edad":15,"gustos":"maquillaje, moda, guitarra acústica","salud":"ninguna","tono":"relajado, amistoso"},
-    "nachita": {"nombre":"Mia Nazaret","apodo":"Nachita","rol":"Nieta del medio","cumple":"31-07","edad":11,"gustos":"K-pop, violín, baile","salud":"ninguna","tono":"juguetón, rápido, amistoso"},
-    "pablito": {"nombre":"Luis Pablo","apodo":"Pablito","rol":"Nieto menor","cumple":"02-10","edad":"2 años y medio","gustos":"pelota, caminar, canciones infantiles, animales, números","salud":"ninguna","tono":"modo bebé: voz suave, verde, canciones"},
-    "bebo": {"nombre":"Alan","apodo":"Bebo","rol":"Esposo de Mariela","cumple":"05-06","edad":38,"gustos":"periodismo deportivo, comunicación social","salud":"ninguna","tono":"deportivo, directo"}
-}
