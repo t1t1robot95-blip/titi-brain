@@ -48,6 +48,14 @@
         #recordatorios-titulo { font-size:14px; color:#9EC0D8; margin-bottom:8px; letter-spacing:1px; }
         .rec-item { padding:6px 0; border-bottom:1px solid rgba(124,155,179,.15); }
         .rec-item:last-child { border-bottom:none; }
+        #panel-bateria { position:absolute; top:42px; left:50%; transform:translateX(-50%); display:none; align-items:center; gap:10px; background:rgba(7,19,31,.94); border:1px solid rgba(124,155,179,.45); border-radius:16px; padding:8px 14px; z-index:45; color:#D3E6F5; font-size:14px; box-shadow:0 0 15px rgba(0,229,255,.18); opacity:0; transition:opacity .4s ease; pointer-events:none; }
+        #panel-bateria.visible { display:flex; opacity:1; animation:aparecerBateria .4s ease; }
+        @keyframes aparecerBateria { 0% { transform:translateX(-50%) translateY(-8px); opacity:0; } 100% { transform:translateX(-50%) translateY(0); opacity:1; } }
+        #bateria-icono { width:44px; height:22px; border:2px solid #9EC0D8; border-radius:4px; position:relative; padding:2px; box-sizing:border-box; }
+        #bateria-icono::after { content:""; position:absolute; right:-7px; top:6px; width:4px; height:6px; background:#9EC0D8; border-radius:0 2px 2px 0; }
+        #bateria-nivel { height:100%; width:100%; background:linear-gradient(90deg,#66FF99,#00E5FF); border-radius:2px; transition:width .4s ease; }
+        #bateria-nivel.baja { background:linear-gradient(90deg,#FF4D4D,#FF8C42); }
+        #bateria-texto { font-weight:bold; letter-spacing:1px; }
         #panel-camara { position:absolute; inset:0; background:#000; z-index:80; display:none; flex-direction:column; align-items:center; justify-content:center; }
         #panel-camara.activo { display:flex; }
         #camara-video { width:100%; height:100%; object-fit:cover; background:#000; }
@@ -81,6 +89,11 @@
         <div id="reloj-siesta">--:--</div>
         <div id="fecha-siesta">-- --- ----</div>
         <div id="clima-siesta">Cargando clima...</div>
+    </div>
+
+    <div id="panel-bateria">
+        <div id="bateria-icono"><div id="bateria-nivel"></div></div>
+        <div id="bateria-texto">--%</div>
     </div>
 
     <div id="panel-recordatorios">
@@ -122,6 +135,9 @@
         const timerCountdown = document.getElementById('timer-countdown');
         const panelRecordatorios = document.getElementById('panel-recordatorios');
         const recordatoriosLista = document.getElementById('recordatorios-lista');
+        const panelBateria = document.getElementById('panel-bateria');
+        const bateriaNivel = document.getElementById('bateria-nivel');
+        const bateriaTexto = document.getElementById('bateria-texto');
         const panelCamara = document.getElementById('panel-camara');
         const camaraVideo = document.getElementById('camara-video');
         const camaraCountdown = document.getElementById('camara-countdown');
@@ -138,11 +154,11 @@
         const colaAvisos = [];
         let avisoEnProceso = false;
 
-        // Batería / linterna / vibración / acelerómetro
         let torchStream = null, torchActiva = false;
         let devicemotionActivo = false, ultimaSacudida = 0;
         let bateriaWarned = false, bateriaListenerIniciado = false;
         let permisosInicialesHechos = false;
+        let timerOcultarBateria = null;
 
         const TIEMPO_CABEZADA_MS=45000, TIEMPO_DORMIR_MS=60000;
         const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
@@ -167,6 +183,15 @@
                 const bat = await navigator.getBattery();
                 return { nivel: Math.round(bat.level*100), cargando: bat.charging };
             } catch(e){ return null; }
+        }
+        function mostrarBateriaVisual(nivel, cargando){
+            if(!panelBateria) return;
+            bateriaNivel.style.width = Math.max(0, Math.min(100, nivel)) + '%';
+            if(nivel < 20) bateriaNivel.classList.add('baja'); else bateriaNivel.classList.remove('baja');
+            bateriaTexto.innerText = `${nivel}%` + (cargando ? ' ⚡' : '');
+            panelBateria.classList.add('visible');
+            if(timerOcultarBateria) clearTimeout(timerOcultarBateria);
+            timerOcultarBateria = setTimeout(()=>{ panelBateria.classList.remove('visible'); }, 8000);
         }
         async function toggleTorch(){
             try {
@@ -222,12 +247,16 @@
                 bat.addEventListener('levelchange', () => {
                     if(bat.level <= 0.15 && !bateriaWarned && !bat.charging && despierto){
                         bateriaWarned = true;
+                        mostrarBateriaVisual(Math.round(bat.level*100), bat.charging);
                         vibrarTiti([100,50,100,50,100]);
                         encolarAviso('¡Cuidado! Mi batería está baja, conéctenme por favor.', 'triste');
                     } else if(bat.level > 0.25){ bateriaWarned = false; }
                 });
                 bat.addEventListener('chargingchange', () => {
-                    if(bat.charging) encolarAviso('¡Qué bien! Me están cargando.', 'feliz');
+                    if(bat.charging){
+                        mostrarBateriaVisual(Math.round(bat.level*100), true);
+                        encolarAviso('¡Qué bien! Me están cargando.', 'feliz');
+                    }
                 });
             }).catch(()=>{});
         }
@@ -491,15 +520,14 @@
                 cancelarTemporizadoresDormir();
                 const t=texto.toLowerCase();
 
-                // ===== Comandos locales: callar, modo normal, batería, linterna =====
                 if(/(cállate|callate|silencio|para de hablar|detente|basta titi|para titi)/.test(t)){ detenerHabla(); return; }
                 if(/(modo normal|quita el modo|quitar modo)/.test(t)){ restaurarModoNormal(); hablar('Listo, modo normal.'); return; }
                 if(probarAnimacionPorFrase(texto)){ programarDormirPorInactividad(); return; }
 
-                // Batería
                 if(/(cuánta|cuanta|qué|que|cómo está|cómo esta|cuanto).*(batería|bateria|pila|carga)/.test(t) || /batería (tienes|te queda|te queda|cuánta)/.test(t)){
                     obtenerBateria().then(bat => {
                         if(bat){
+                            mostrarBateriaVisual(bat.nivel, bat.cargando);
                             const resp = bat.cargando ? `Tengo ${bat.nivel}% de batería y estoy cargando.` : `Tengo ${bat.nivel}% de batería.`;
                             hablar(resp, bat.nivel < 20 ? 'triste' : 'feliz');
                         } else {
@@ -509,7 +537,6 @@
                     return;
                 }
 
-                // Linterna
                 if(/(prende|enciende|activa|dame) (la )?linterna/.test(t) || /linterna (on|encendida)/.test(t) || /(prende|enciende|activa) (el )?flash/.test(t)){
                     toggleTorch().then(ok => {
                         if(ok) hablar('Linterna encendida.', 'feliz');
@@ -523,7 +550,6 @@
                     return;
                 }
 
-                // Vibración en emergencia (para que se sienta aún sin ver)
                 if(/(urgente|emergencia|auxilio|necesito ayuda)/.test(t)){
                     vibrarTiti([300,100,300,100,300,100,300]);
                 }
