@@ -148,6 +148,7 @@ HISTORIAL_CHAT = []
 
 class Pregunta(BaseModel):
     texto: str
+    emocion_usuario: str | None = None
 
 def limpiar_texto(texto):
     texto = texto.replace("*","").replace("#","").strip()
@@ -564,7 +565,9 @@ def preguntar(p: Pregunta):
     - Elige emoción VARIADA según el contenido.
     - Devuelve SOLO un JSON válido: {{"respuesta":"...","emocion":"..."}}
     - Emociones: normal, feliz, sorpresa, amor, enojado, triste, confundido, pensando, guino, presumido, saludo, reverencia, afirmar, negar, inspeccionar, sacudida, baile, tierno, divertido, fiesta, navidad, bebe, vomito, glitch.
+    -emocion_usuario = p.emocion_usuario or "normal"
 
+        El usuario se ve: {emocion_usuario}
     Usuario dice: {texto}
     """
     crudo = pensar_ia(prompt)
