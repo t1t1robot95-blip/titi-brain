@@ -42,6 +42,13 @@
         #efectos-roto { position:absolute; inset:0; pointer-events:none; display:none; z-index:6; background:repeating-linear-gradient(0deg, rgba(255,255,255,.08) 0px, rgba(255,255,255,.08) 2px, transparent 2px, transparent 6px); animation:temblorSutil .15s infinite; }
         @keyframes temblorSutil { 0% { transform:translate(1px,0px); } 50% { transform:translate(-1px,1px); } 100% { transform:translate(0px,-1px); } }
         #grietas-svg { position:absolute; inset:0; width:100%; height:100%; opacity:.35; }
+        #efectos-policia { position:absolute; inset:0; pointer-events:none; display:none; z-index:7; }
+        #efectos-policia.activo { display:block; }
+        .luz-policia { position:absolute; width:50vw; height:100vh; top:0; mix-blend-mode:screen; opacity:0; }
+        .luz-roja { left:0; background:radial-gradient(circle at 0% 50%, rgba(255,0,0,0.55), transparent 70%); animation:policiaRoja 0.5s infinite alternate; }
+        .luz-azul { right:0; background:radial-gradient(circle at 100% 50%, rgba(0,80,255,0.55), transparent 70%); animation:policiaAzul 0.5s infinite alternate; }
+        @keyframes policiaRoja { 0%{opacity:0.2;} 100%{opacity:1;} }
+        @keyframes policiaAzul { 0%{opacity:1;} 100%{opacity:0.2;} }
         #arcoiris { position:absolute; top:62%; left:50%; transform:translateX(-50%); width:40px; height:0; border-radius:0 0 20px 20px; display:none; z-index:5; background:linear-gradient(to bottom,#ff0000,#ff9900,#ffff00,#00ff00,#0099ff,#6600ff,#ff00cc); transition:height .5s ease; }
         #panel-recordatorios { position:absolute; top:80px; left:18px; width:min(340px,40vw); max-height:60vh; overflow-y:auto; background:rgba(7,19,31,.94); border:1px solid rgba(124,155,179,.4); border-radius:16px; padding:12px 14px; color:#D3E6F5; font-size:13px; z-index:60; display:none; }
         #panel-recordatorios.activo { display:block; }
@@ -80,6 +87,10 @@
             <polyline points="170,0 152,34 178,62 160,120" stroke="#9FB8CC" stroke-width="1.2" fill="none"/>
             <polyline points="152,34 120,48 104,75" stroke="#9FB8CC" stroke-width="0.9" fill="none"/>
         </svg>
+    </div>
+    <div id="efectos-policia">
+        <div class="luz-policia luz-roja"></div>
+        <div class="luz-policia luz-azul"></div>
     </div>
     <div id="arcoiris"></div>
 
@@ -155,6 +166,11 @@
         let avisoEnProceso = false;
 
         let torchStream = null, torchActiva = false;
+        let sosActivo = false, sosCancelado = false;
+        let policiaTimeout = null;
+        let audioCtx = null;
+        let ultimaAlertaEmergencia = 0;
+
         let devicemotionActivo = false, ultimaSacudida = 0;
         let bateriaWarned = false, bateriaListenerIniciado = false;
         let permisosInicialesHechos = false;
@@ -176,7 +192,152 @@
         btnPaleta.addEventListener('click',(e)=>{ e.stopPropagation(); paletaIdx=(paletaIdx+1)%PALETAS.length; aplicarPaleta(paletaIdx); });
         aplicarPaleta(paletaIdx);
 
-        // ===== Batería, linterna, vibración, acelerómetro =====
+        // ===== AUDIO / EFECTOS DE SONIDO =====
+        function getAudioCtx(){
+            if(!audioCtx){
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if(Ctx) audioCtx = new Ctx();
+            }
+            if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+            return audioCtx;
+        }
+        function reproducirSirena(duracionMs=6000){
+            const ctx = getAudioCtx();
+            if(!ctx) return;
+            try{
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sawtooth';
+                const ahora = ctx.currentTime;
+                gain.gain.setValueAtTime(0.0001, ahora);
+                gain.gain.exponentialRampToValueAtTime(0.08, ahora + 0.05);
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.start();
+                let t = 0;
+                const step = 250;
+                const int = setInterval(()=>{
+                    const freq = (Math.floor(t/step)%2===0) ? 700 : 1200;
+                    try{ osc.frequency.setValueAtTime(freq, ctx.currentTime); }catch(e){}
+                    t += step;
+                }, step);
+                setTimeout(()=>{
+                    clearInterval(int);
+                    try{ gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.3); }catch(e){}
+                    try{ osc.stop(ctx.currentTime + 0.4); }catch(e){}
+                }, duracionMs);
+            }catch(e){}
+        }
+        function reproducirSonidoCamara(){
+            const ctx = getAudioCtx();
+            if(!ctx) return;
+            try{
+                const ahora = ctx.currentTime;
+                const bufferSize = Math.floor(ctx.sampleRate * 0.05);
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for(let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1) * (1 - i/bufferSize);
+                const noise = ctx.createBufferSource(); noise.buffer = buffer;
+                const noiseGain = ctx.createGain();
+                noiseGain.gain.setValueAtTime(0.15, ahora);
+                noiseGain.gain.exponentialRampToValueAtTime(0.001, ahora + 0.05);
+                noise.connect(noiseGain); noiseGain.connect(ctx.destination);
+                noise.start(ahora);
+                const click1 = ctx.createOscillator(); const g1 = ctx.createGain();
+                click1.type='square'; click1.frequency.setValueAtTime(1200, ahora);
+                g1.gain.setValueAtTime(0.08, ahora); g1.gain.exponentialRampToValueAtTime(0.001, ahora+0.02);
+                click1.connect(g1); g1.connect(ctx.destination); click1.start(ahora); click1.stop(ahora+0.03);
+                const t2 = ahora + 0.06;
+                const click2 = ctx.createOscillator(); const g2 = ctx.createGain();
+                click2.type='square'; click2.frequency.setValueAtTime(600, t2);
+                g2.gain.setValueAtTime(0.06, t2); g2.gain.exponentialRampToValueAtTime(0.001, t2+0.03);
+                click2.connect(g2); g2.connect(ctx.destination); click2.start(t2); click2.stop(t2+0.04);
+            }catch(e){}
+        }
+
+        // ===== LINTERNA / SOS =====
+        async function asegurarTorchStream(){
+            if(torchStream) return true;
+            try{
+                torchStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+                return true;
+            }catch(e){ torchStream=null; return false; }
+        }
+        async function setTorch(on){
+            if(!(await asegurarTorchStream())) return false;
+            try{
+                const track = torchStream.getVideoTracks()[0];
+                await track.applyConstraints({advanced:[{torch:on}]});
+                torchActiva = on;
+                return true;
+            }catch(e){ return false; }
+        }
+        function detenerTorchStream(){
+            if(torchStream){ torchStream.getTracks().forEach(t=>t.stop()); torchStream=null; }
+            torchActiva=false;
+        }
+        async function toggleTorch(){
+            if(sosActivo) return false;
+            try{
+                if(!torchActiva){
+                    if(!(await asegurarTorchStream())) return false;
+                    const ok = await setTorch(true);
+                    if(!ok){ detenerTorchStream(); return false; }
+                    torchActiva = true;
+                    return true;
+                } else {
+                    await setTorch(false);
+                    detenerTorchStream();
+                    torchActiva=false;
+                    return true;
+                }
+            }catch(e){ return false; }
+        }
+        async function iniciarSOSLinterna(){
+            if(sosActivo || camaraActiva) return;
+            sosActivo = true; sosCancelado = false;
+            const okStream = await asegurarTorchStream();
+            if(!okStream){ sosActivo=false; return; }
+            const secuencia = [
+                {on:true,dur:200},{on:false,dur:200},{on:true,dur:200},{on:false,dur:200},{on:true,dur:200},{on:false,dur:200},
+                {on:true,dur:600},{on:false,dur:200},{on:true,dur:600},{on:false,dur:200},{on:true,dur:600},{on:false,dur:200},
+                {on:true,dur:200},{on:false,dur:200},{on:true,dur:200},{on:false,dur:200},{on:true,dur:200},{on:false,dur:200},
+                {on:false,dur:1000}
+            ];
+            const ciclos = 2;
+            try{
+                for(let c=0; c<ciclos && !sosCancelado; c++){
+                    for(let i=0; i<secuencia.length && !sosCancelado; i++){
+                        const paso = secuencia[i];
+                        await setTorch(paso.on);
+                        await new Promise(r=>setTimeout(r, paso.dur));
+                    }
+                }
+            }catch(e){}
+            try{ await setTorch(false); }catch(e){}
+            detenerTorchStream();
+            sosActivo=false;
+        }
+        function detenerSOS(){ sosCancelado = true; }
+
+        // ===== EFECTOS DE ALERTA =====
+        function mostrarLucesPoliciales(duracion=8000){
+            const el = document.getElementById('efectos-policia');
+            if(!el) return;
+            el.classList.add('activo');
+            if(policiaTimeout) clearTimeout(policiaTimeout);
+            policiaTimeout = setTimeout(()=>{ el.classList.remove('activo'); }, duracion);
+        }
+        function activarAlertaEmergencia(){
+            const now = Date.now();
+            if(now - ultimaAlertaEmergencia < 4000) return;
+            ultimaAlertaEmergencia = now;
+            vibrarTiti([300,100,300,100,300,100,300]);
+            iniciarSOSLinterna();
+            mostrarLucesPoliciales(8000);
+            reproducirSirena(6000);
+        }
+
+        // ===== BATERÍA, VIBRACIÓN, ACELERÓMETRO =====
         async function obtenerBateria(){
             if(!navigator.getBattery) return null;
             try {
@@ -192,28 +353,6 @@
             panelBateria.classList.add('visible');
             if(timerOcultarBateria) clearTimeout(timerOcultarBateria);
             timerOcultarBateria = setTimeout(()=>{ panelBateria.classList.remove('visible'); }, 8000);
-        }
-        async function toggleTorch(){
-            try {
-                if(!torchActiva){
-                    if(torchStream){ torchStream.getTracks().forEach(t=>t.stop()); torchStream=null; }
-                    torchStream = await navigator.mediaDevices.getUserMedia({video: {facingMode:'environment'}});
-                    const track = torchStream.getVideoTracks()[0];
-                    try { await track.applyConstraints({advanced:[{torch:true}]}); }
-                    catch(e) { torchStream.getTracks().forEach(t=>t.stop()); torchStream=null; return false; }
-                    torchActiva = true;
-                    return true;
-                } else {
-                    if(torchStream){
-                        const track = torchStream.getVideoTracks()[0];
-                        try { await track.applyConstraints({advanced:[{torch:false}]}); } catch(e){}
-                        torchStream.getTracks().forEach(t=>t.stop());
-                        torchStream = null;
-                    }
-                    torchActiva = false;
-                    return true;
-                }
-            } catch(e){ return false; }
         }
         function vibrarTiti(patron){ if(navigator.vibrate){ try{ navigator.vibrate(patron || [200,100,200]); }catch(e){} } }
         async function iniciarAcelerometro(){
@@ -263,6 +402,7 @@
         function initPermisosIniciales(){
             if(permisosInicialesHechos) return;
             permisosInicialesHechos = true;
+            getAudioCtx();
             iniciarAcelerometro();
             iniciarBateriaListener();
         }
@@ -407,14 +547,10 @@
         function reactivarMicrofonoTrasCamara(){ autoEscuchaPermitida = true; setTimeout(()=>{ if(despierto && !hablando && !escuchando && !enExhibicion) iniciarMicrofono(); }, 700); }
 
         async function iniciarCamara(camara, cuentaAuto, esRafaga=false, cantidad=1, intervalo=1500){
-            if(torchActiva && torchStream){
-                try {
-                    const track = torchStream.getVideoTracks()[0];
-                    await track.applyConstraints({advanced:[{torch:false}]});
-                } catch(e){}
-                torchStream.getTracks().forEach(t=>t.stop());
-                torchStream = null;
-                torchActiva = false;
+            detenerSOS();
+            if(torchActiva || torchStream){
+                try{ await setTorch(false); }catch(e){}
+                detenerTorchStream();
             }
             detenerCamara();
             camaraActiva = true;
@@ -456,6 +592,7 @@
         function capturarUnaFoto(indice){
             try {
                 if(!camaraVideo.videoWidth) return false;
+                reproducirSonidoCamara();
                 const canvas = document.createElement('canvas');
                 canvas.width = camaraVideo.videoWidth;
                 canvas.height = camaraVideo.videoHeight;
@@ -551,7 +688,7 @@
                 }
 
                 if(/(urgente|emergencia|auxilio|necesito ayuda)/.test(t)){
-                    vibrarTiti([300,100,300,100,300,100,300]);
+                    activarAlertaEmergencia();
                 }
 
                 jugarExpresion('think');
@@ -561,7 +698,7 @@
                     if(datos.detener){ detenerHabla(); return; }
                     if(datos.timer) programarTemporizador(datos.timer);
                     if(datos.mostrar_recordatorios) mostrarRecordatorios(datos.recordatorios||[]);
-                    if(datos.emocion === 'alerta') vibrarTiti([300,100,300,100,300,100,300]);
+                    if(datos.emocion === 'alerta') activarAlertaEmergencia();
                     if(datos.accion === 'tomar_foto' || datos.accion === 'tomar_rafaga'){
                         autoEscuchaPermitida = false;
                         const esRafaga = datos.accion === 'tomar_rafaga';
@@ -594,6 +731,7 @@
 
         boton.addEventListener('click', ()=>{
             initPermisosIniciales();
+            getAudioCtx();
             if(enExhibicion || camaraActiva) return;
             const hablaSintesis = window.speechSynthesis && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
             if(hablando || hablaSintesis){ detenerHabla(); return; }
