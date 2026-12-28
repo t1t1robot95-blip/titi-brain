@@ -10,7 +10,7 @@
     <link rel="apple-touch-icon" href="/icono.png">
     <title>Titi</title>
 
-    <!-- Human.js (visión). Debe cargarse ANTES de BoopFace -->
+    <!-- Human.js (visión) -->
     <script src="https://cdn.jsdelivr.net/npm/@vladmandic/human/dist/human.js"></script>
 
     <style>
@@ -30,9 +30,6 @@
         #btn-paleta:active { opacity:.9; }
         #texto-ayuda { color:#A9C7D9; position:absolute; bottom:14px; font-size:14px; opacity:.75; z-index:15; text-align:center; }
         #estado-extra { color:#A9C7D9; position:absolute; top:6px; left:0; width:100%; font-size:13px; opacity:.92; z-index:16; text-align:center; padding:0 68px; box-sizing:border-box; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-        #indicador-vision { display:none; position:absolute; top:44px; left:50%; transform:translateX(-50%); background:rgba(0,229,255,.15); border:1px solid #00E5FF; color:#00E5FF; font-size:12px; padding:4px 12px; border-radius:12px; letter-spacing:2px; z-index:45; animation:pulsoVision 1.5s infinite ease-in-out; }
-        #indicador-vision.activo { display:block; }
-        @keyframes pulsoVision { 0%,100% { opacity:0.5; } 50% { opacity:1; } }
         #timer-countdown { display:none; position:absolute; bottom:46px; left:50%; transform:translateX(-50%); color:#FF3B3B; font-size:20px; font-weight:bold; opacity:.95; z-index:30; letter-spacing:2px; text-shadow:0 0 10px rgba(255,0,0,.6); animation:pulsoTimer 1s infinite ease-in-out; }
         @keyframes pulsoTimer { 0%,100% { transform:translateX(-50%) scale(1); } 50% { transform:translateX(-50%) scale(1.08); } }
         #nieve { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; display:none; z-index:3; }
@@ -84,7 +81,7 @@
     <button id="btn-silencio" aria-label="Detener voz">⏹</button>
     <button id="btn-paleta" aria-label="Cambiar color de Titi">🎨</button>
 
-    <!-- Video oculto para el análisis de Human (no se ve, pero está activo cuando se usa la visión) -->
+    <!-- Video oculto para la lectura rápida de Human -->
     <video id="video-titi" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1;" playsinline muted></video>
 
     <div id="nieve"></div>
@@ -111,8 +108,6 @@
         <div id="fecha-siesta">-- --- ----</div>
         <div id="clima-siesta">Cargando clima...</div>
     </div>
-
-    <div id="indicador-vision">🔍 MIRANDO</div>
 
     <div id="panel-bateria">
         <div id="bateria-icono"><div id="bateria-nivel"></div></div>
@@ -169,7 +164,6 @@
         const btnCapturarFoto = document.getElementById('btn-capturar-foto');
         const btnCerrarCamara = document.getElementById('btn-cerrar-camara');
         const videoTiti = document.getElementById('video-titi');
-        const indicadorVision = document.getElementById('indicador-vision');
 
         let hablando=false, despierto=false, escuchando=false, reconocimiento=null, enExhibicion=false;
         let modoActivo=null, timerModo=null, ignorarOnEnd=false, autoEscuchaPermitida=true;
@@ -191,12 +185,11 @@
         let permisosInicialesHechos = false;
         let timerOcultarBateria = null;
 
-        // ===== Visión (Human) =====
+        // ===== Visión rápida (Human) =====
         let human = null;
         let humanListo = false;
-        let analizandoVision = false;
-        let streamCamaraVision = null;
-        let timerDesactivarVision = null;
+        let ultimaEmocionUsuario = 'normal';
+        let leyendoEmocion = false;
 
         const humanConfig = {
             modelBasePath: 'https://vladmandic.github.io/human-models/models/',
@@ -212,10 +205,7 @@
                 gender: { enabled: true },
                 embedding: { enabled: true }
             },
-            hand: {
-                enabled: true,
-                gesture: { enabled: true }
-            },
+            hand: { enabled: false, gesture: { enabled: false } },
             body: { enabled: false },
             object: { enabled: false }
         };
@@ -236,44 +226,26 @@
         btnPaleta.addEventListener('click',(e)=>{ e.stopPropagation(); paletaIdx=(paletaIdx+1)%PALETAS.length; aplicarPaleta(paletaIdx); });
         aplicarPaleta(paletaIdx);
 
-        // ===== AUDIO / EFECTOS DE SONIDO =====
+        // ===== AUDIO =====
         function getAudioCtx(){
-            if(!audioCtx){
-                const Ctx = window.AudioContext || window.webkitAudioContext;
-                if(Ctx) audioCtx = new Ctx();
-            }
+            if(!audioCtx){ const Ctx = window.AudioContext || window.webkitAudioContext; if(Ctx) audioCtx = new Ctx(); }
             if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
             return audioCtx;
         }
         function reproducirSirena(duracionMs=6000){
-            const ctx = getAudioCtx();
-            if(!ctx) return;
+            const ctx = getAudioCtx(); if(!ctx) return;
             try{
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sawtooth';
-                const ahora = ctx.currentTime;
-                gain.gain.setValueAtTime(0.0001, ahora);
-                gain.gain.exponentialRampToValueAtTime(0.08, ahora + 0.05);
-                osc.connect(gain); gain.connect(ctx.destination);
-                osc.start();
-                let t = 0;
-                const step = 250;
-                const int = setInterval(()=>{
-                    const freq = (Math.floor(t/step)%2===0) ? 700 : 1200;
-                    try{ osc.frequency.setValueAtTime(freq, ctx.currentTime); }catch(e){}
-                    t += step;
-                }, step);
-                setTimeout(()=>{
-                    clearInterval(int);
-                    try{ gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.3); }catch(e){}
-                    try{ osc.stop(ctx.currentTime + 0.4); }catch(e){}
-                }, duracionMs);
+                const osc = ctx.createOscillator(); const gain = ctx.createGain();
+                osc.type = 'sawtooth'; const ahora = ctx.currentTime;
+                gain.gain.setValueAtTime(0.0001, ahora); gain.gain.exponentialRampToValueAtTime(0.08, ahora + 0.05);
+                osc.connect(gain); gain.connect(ctx.destination); osc.start();
+                let t = 0; const step = 250;
+                const int = setInterval(()=>{ const freq = (Math.floor(t/step)%2===0) ? 700 : 1200; try{ osc.frequency.setValueAtTime(freq, ctx.currentTime); }catch(e){} t += step; }, step);
+                setTimeout(()=>{ clearInterval(int); try{ gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.3); }catch(e){} try{ osc.stop(ctx.currentTime + 0.4); }catch(e){} }, duracionMs);
             }catch(e){}
         }
         function reproducirSonidoCamara(){
-            const ctx = getAudioCtx();
-            if(!ctx) return;
+            const ctx = getAudioCtx(); if(!ctx) return;
             try{
                 const ahora = ctx.currentTime;
                 const bufferSize = Math.floor(ctx.sampleRate * 0.05);
@@ -282,10 +254,8 @@
                 for(let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1) * (1 - i/bufferSize);
                 const noise = ctx.createBufferSource(); noise.buffer = buffer;
                 const noiseGain = ctx.createGain();
-                noiseGain.gain.setValueAtTime(0.15, ahora);
-                noiseGain.gain.exponentialRampToValueAtTime(0.001, ahora + 0.05);
-                noise.connect(noiseGain); noiseGain.connect(ctx.destination);
-                noise.start(ahora);
+                noiseGain.gain.setValueAtTime(0.15, ahora); noiseGain.gain.exponentialRampToValueAtTime(0.001, ahora + 0.05);
+                noise.connect(noiseGain); noiseGain.connect(ctx.destination); noise.start(ahora);
                 const click1 = ctx.createOscillator(); const g1 = ctx.createGain();
                 click1.type='square'; click1.frequency.setValueAtTime(1200, ahora);
                 g1.gain.setValueAtTime(0.08, ahora); g1.gain.exponentialRampToValueAtTime(0.001, ahora+0.02);
@@ -301,39 +271,23 @@
         // ===== LINTERNA / SOS =====
         async function asegurarTorchStream(){
             if(torchStream) return true;
-            try{
-                torchStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
-                return true;
-            }catch(e){ torchStream=null; return false; }
+            try{ torchStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}); return true; }
+            catch(e){ torchStream=null; return false; }
         }
         async function setTorch(on){
             if(!(await asegurarTorchStream())) return false;
-            try{
-                const track = torchStream.getVideoTracks()[0];
-                await track.applyConstraints({advanced:[{torch:on}]});
-                torchActiva = on;
-                return true;
-            }catch(e){ return false; }
+            try{ const track = torchStream.getVideoTracks()[0]; await track.applyConstraints({advanced:[{torch:on}]}); torchActiva = on; return true; }
+            catch(e){ return false; }
         }
-        function detenerTorchStream(){
-            if(torchStream){ torchStream.getTracks().forEach(t=>t.stop()); torchStream=null; }
-            torchActiva=false;
-        }
+        function detenerTorchStream(){ if(torchStream){ torchStream.getTracks().forEach(t=>t.stop()); torchStream=null; } torchActiva=false; }
         async function toggleTorch(){
             if(sosActivo) return false;
             try{
                 if(!torchActiva){
                     if(!(await asegurarTorchStream())) return false;
-                    const ok = await setTorch(true);
-                    if(!ok){ detenerTorchStream(); return false; }
-                    torchActiva = true;
-                    return true;
-                } else {
-                    await setTorch(false);
-                    detenerTorchStream();
-                    torchActiva=false;
-                    return true;
-                }
+                    const ok = await setTorch(true); if(!ok){ detenerTorchStream(); return false; }
+                    torchActiva = true; return true;
+                } else { await setTorch(false); detenerTorchStream(); torchActiva=false; return true; }
             }catch(e){ return false; }
         }
         async function iniciarSOSLinterna(){
@@ -347,26 +301,15 @@
                 {on:true,dur:200},{on:false,dur:200},{on:true,dur:200},{on:false,dur:200},{on:true,dur:200},{on:false,dur:200},
                 {on:false,dur:1000}
             ];
-            const ciclos = 2;
-            try{
-                for(let c=0; c<ciclos && !sosCancelado; c++){
-                    for(let i=0; i<secuencia.length && !sosCancelado; i++){
-                        const paso = secuencia[i];
-                        await setTorch(paso.on);
-                        await new Promise(r=>setTimeout(r, paso.dur));
-                    }
-                }
-            }catch(e){}
+            try{ for(let c=0; c<2 && !sosCancelado; c++){ for(let i=0; i<secuencia.length && !sosCancelado; i++){ const paso = secuencia[i]; await setTorch(paso.on); await new Promise(r=>setTimeout(r, paso.dur)); } } }
+            catch(e){}
             try{ await setTorch(false); }catch(e){}
-            detenerTorchStream();
-            sosActivo=false;
+            detenerTorchStream(); sosActivo=false;
         }
         function detenerSOS(){ sosCancelado = true; }
 
-        // ===== EFECTOS DE ALERTA =====
         function mostrarLucesPoliciales(duracion=8000){
-            const el = document.getElementById('efectos-policia');
-            if(!el) return;
+            const el = document.getElementById('efectos-policia'); if(!el) return;
             el.classList.add('activo');
             if(policiaTimeout) clearTimeout(policiaTimeout);
             policiaTimeout = setTimeout(()=>{ el.classList.remove('activo'); }, duracion);
@@ -381,13 +324,11 @@
             reproducirSirena(6000);
         }
 
-        // ===== BATERÍA, VIBRACIÓN, ACELERÓMETRO =====
+        // ===== BATERÍA / VIBRACIÓN / ACELERÓMETRO =====
         async function obtenerBateria(){
             if(!navigator.getBattery) return null;
-            try {
-                const bat = await navigator.getBattery();
-                return { nivel: Math.round(bat.level*100), cargando: bat.charging };
-            } catch(e){ return null; }
+            try{ const bat = await navigator.getBattery(); return { nivel: Math.round(bat.level*100), cargando: bat.charging }; }
+            catch(e){ return null; }
         }
         function mostrarBateriaVisual(nivel, cargando){
             if(!panelBateria) return;
@@ -401,25 +342,21 @@
         function vibrarTiti(patron){ if(navigator.vibrate){ try{ navigator.vibrate(patron || [200,100,200]); }catch(e){} } }
         async function iniciarAcelerometro(){
             if(devicemotionActivo) return;
-            try {
+            try{
                 if(typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function'){
                     const permiso = await DeviceMotionEvent.requestPermission();
                     if(permiso !== 'granted') return;
                 }
-                window.addEventListener('devicemotion', onDeviceMotion);
-                devicemotionActivo = true;
-            } catch(e){}
+                window.addEventListener('devicemotion', onDeviceMotion); devicemotionActivo = true;
+            }catch(e){}
         }
         function onDeviceMotion(event){
-            const acc = event.accelerationIncludingGravity || event.acceleration;
-            if(!acc) return;
+            const acc = event.accelerationIncludingGravity || event.acceleration; if(!acc) return;
             const mag = Math.sqrt((acc.x||0)*(acc.x||0) + (acc.y||0)*(acc.y||0) + (acc.z||0)*(acc.z||0));
             const now = Date.now();
             if(mag > 22 && now - ultimaSacudida > 5000 && !hablando && !enExhibicion && !camaraActiva){
-                ultimaSacudida = now;
-                if(!despierto) despertar();
-                jugarExpresion('dizzy');
-                vibrarTiti([100,80,100,80,100]);
+                ultimaSacudida = now; if(!despierto) despertar();
+                jugarExpresion('dizzy'); vibrarTiti([100,80,100,80,100]);
                 hablar('¡Oye! No me sacudas tanto, que me mareo.', 'glitch');
             }
         }
@@ -429,26 +366,19 @@
             navigator.getBattery().then(bat => {
                 bat.addEventListener('levelchange', () => {
                     if(bat.level <= 0.15 && !bateriaWarned && !bat.charging && despierto){
-                        bateriaWarned = true;
-                        mostrarBateriaVisual(Math.round(bat.level*100), bat.charging);
-                        vibrarTiti([100,50,100,50,100]);
-                        encolarAviso('¡Cuidado! Mi batería está baja, conéctenme por favor.', 'triste');
+                        bateriaWarned = true; mostrarBateriaVisual(Math.round(bat.level*100), bat.charging);
+                        vibrarTiti([100,50,100,50,100]); encolarAviso('¡Cuidado! Mi batería está baja, conéctenme por favor.', 'triste');
                     } else if(bat.level > 0.25){ bateriaWarned = false; }
                 });
                 bat.addEventListener('chargingchange', () => {
-                    if(bat.charging){
-                        mostrarBateriaVisual(Math.round(bat.level*100), true);
-                        encolarAviso('¡Qué bien! Me están cargando.', 'feliz');
-                    }
+                    if(bat.charging){ mostrarBateriaVisual(Math.round(bat.level*100), true); encolarAviso('¡Qué bien! Me están cargando.', 'feliz'); }
                 });
             }).catch(()=>{});
         }
         function initPermisosIniciales(){
             if(permisosInicialesHechos) return;
             permisosInicialesHechos = true;
-            getAudioCtx();
-            iniciarAcelerometro();
-            iniciarBateriaListener();
+            getAudioCtx(); iniciarAcelerometro(); iniciarBateriaListener();
         }
 
         function normalizar(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9\s]/g,'').replace(/\s+/g,' ').trim(); }
@@ -525,26 +455,15 @@
             sintesis.speak(utterance);
         }
 
-        function encolarAviso(texto, emocion='feliz'){
-            colaAvisos.push({texto, emocion});
-            procesarColaAvisos();
-        }
+        function encolarAviso(texto, emocion='feliz'){ colaAvisos.push({texto, emocion}); procesarColaAvisos(); }
         function procesarColaAvisos(){
             if(avisoEnProceso || colaAvisos.length===0) return;
             const sintesis = window.speechSynthesis;
-            if(hablando || (sintesis && (sintesis.speaking || sintesis.pending)) || escuchando || camaraActiva){
-                setTimeout(procesarColaAvisos, 700); return;
-            }
-            const aviso = colaAvisos.shift();
-            avisoEnProceso = true;
+            if(hablando || (sintesis && (sintesis.speaking || sintesis.pending)) || escuchando || camaraActiva){ setTimeout(procesarColaAvisos, 700); return; }
+            const aviso = colaAvisos.shift(); avisoEnProceso = true;
             if(!despierto) despertar();
             autoEscuchaPermitida = false;
-            setTimeout(()=>{
-                hablar(aviso.texto, aviso.emocion, true, ()=>{
-                    avisoEnProceso=false;
-                    procesarColaAvisos();
-                });
-            }, 350);
+            setTimeout(()=>{ hablar(aviso.texto, aviso.emocion, true, ()=>{ avisoEnProceso=false; procesarColaAvisos(); }); }, 350);
         }
 
         function detenerMicrofono(){ if(reconocimiento){ try{ reconocimiento.stop(); }catch(e){} } escuchando=false; }
@@ -561,73 +480,35 @@
 
         function mostrarRecordatorios(lista){
             recordatoriosLista.innerHTML='';
-            if(!lista || lista.length===0){
-                const div=document.createElement('div'); div.className='rec-item'; div.innerText='Sin recordatorios pendientes.'; recordatoriosLista.appendChild(div);
-            } else {
-                lista.forEach(r=>{
-                    const div=document.createElement('div'); div.className='rec-item';
-                    const fecha=String(r.fecha_hora||'').replace('T',' ').slice(0,16);
-                    div.innerText=`⏰ ${r.mensaje||'Recordatorio'} — ${fecha}`;
-                    recordatoriosLista.appendChild(div);
-                });
-            }
-            panelRecordatorios.classList.add('activo');
-            document.body.classList.add('mostrar-panel');
-            clearTimeout(window.__panelRecTimer);
-            window.__panelRecTimer=setTimeout(()=>{ panelRecordatorios.classList.remove('activo'); document.body.classList.remove('mostrar-panel'); }, 20000);
+            if(!lista || lista.length===0){ const div=document.createElement('div'); div.className='rec-item'; div.innerText='Sin recordatorios pendientes.'; recordatoriosLista.appendChild(div); }
+            else { lista.forEach(r=>{ const div=document.createElement('div'); div.className='rec-item'; const fecha=String(r.fecha_hora||'').replace('T',' ').slice(0,16); div.innerText=`⏰ ${r.mensaje||'Recordatorio'} — ${fecha}`; recordatoriosLista.appendChild(div); }); }
+            panelRecordatorios.classList.add('activo'); document.body.classList.add('mostrar-panel');
+            clearTimeout(window.__panelRecTimer); window.__panelRecTimer=setTimeout(()=>{ panelRecordatorios.classList.remove('activo'); document.body.classList.remove('mostrar-panel'); }, 20000);
         }
 
-        // ==========================================
-        // CÁMARA FOTOGRÁFICA (normal / ráfaga)
-        // ==========================================
-        function detenerCamara(){
-            if(cuentaCamaraInterval){ clearInterval(cuentaCamaraInterval); cuentaCamaraInterval=null; }
-            if(streamCamara){ streamCamara.getTracks().forEach(t=>t.stop()); streamCamara=null; }
-            camaraVideo.srcObject=null;
-            panelCamara.classList.remove('activo');
-            camaraCountdown.style.display='none';
-            camaraMsg.innerText='';
-            camaraActiva=false;
-            rafagaActiva=false;
-            capturando=false;
-        }
+        // ===== CÁMARA FOTOGRÁFICA =====
+        function detenerCamara(){ if(cuentaCamaraInterval){ clearInterval(cuentaCamaraInterval); cuentaCamaraInterval=null; } if(streamCamara){ streamCamara.getTracks().forEach(t=>t.stop()); streamCamara=null; } camaraVideo.srcObject=null; panelCamara.classList.remove('activo'); camaraCountdown.style.display='none'; camaraMsg.innerText=''; camaraActiva=false; rafagaActiva=false; capturando=false; }
         function reactivarMicrofonoTrasCamara(){ autoEscuchaPermitida = true; setTimeout(()=>{ if(despierto && !hablando && !escuchando && !enExhibicion) iniciarMicrofono(); }, 700); }
 
         async function iniciarCamara(camara, cuentaAuto, esRafaga=false, cantidad=1, intervalo=1500){
             detenerSOS();
-            desactivarModoVision();
-            if(torchActiva || torchStream){
-                try{ await setTorch(false); }catch(e){}
-                detenerTorchStream();
-            }
+            if(torchActiva || torchStream){ try{ await setTorch(false); }catch(e){} detenerTorchStream(); }
             detenerCamara();
-            camaraActiva = true;
-            rafagaActiva = esRafaga;
-            rafagaCantidad = cantidad;
-            rafagaIntervalo = intervalo;
-            panelCamara.classList.add('activo');
-            camaraMsg.innerText='Abriendo cámara...';
+            camaraActiva = true; rafagaActiva = esRafaga; rafagaCantidad = cantidad; rafagaIntervalo = intervalo;
+            panelCamara.classList.add('activo'); camaraMsg.innerText='Abriendo cámara...';
             btnCapturarFoto.style.display = esRafaga ? 'none' : 'inline-block';
             detenerMicrofono();
             try {
                 const constraints = { video: { facingMode: camara === 'user' ? 'user' : 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false };
                 streamCamara = await navigator.mediaDevices.getUserMedia(constraints);
-                camaraVideo.srcObject = streamCamara;
-                await camaraVideo.play();
+                camaraVideo.srcObject = streamCamara; await camaraVideo.play();
                 camaraMsg.innerText = cuentaAuto > 0 ? '¡Sonrían!' : 'Cámara lista';
                 if (cuentaAuto > 0) {
-                    let restante = cuentaAuto;
-                    camaraCountdown.innerText = restante;
-                    camaraCountdown.style.display = 'block';
+                    let restante = cuentaAuto; camaraCountdown.innerText = restante; camaraCountdown.style.display = 'block';
                     cuentaCamaraInterval = setInterval(()=>{
                         restante--;
-                        if(restante <= 0){
-                            clearInterval(cuentaCamaraInterval); cuentaCamaraInterval=null;
-                            camaraCountdown.style.display='none';
-                            if(esRafaga) ejecutarRafaga(); else capturarUnaFotoYcerrar(1);
-                        } else {
-                            camaraCountdown.innerText = restante;
-                        }
+                        if(restante <= 0){ clearInterval(cuentaCamaraInterval); cuentaCamaraInterval=null; camaraCountdown.style.display='none'; if(esRafaga) ejecutarRafaga(); else capturarUnaFotoYcerrar(1); }
+                        else { camaraCountdown.innerText = restante; }
                     }, 1000);
                 }
             } catch(e) {
@@ -641,59 +522,26 @@
             try {
                 if(!camaraVideo.videoWidth) return false;
                 reproducirSonidoCamara();
-                const canvas = document.createElement('canvas');
-                canvas.width = camaraVideo.videoWidth;
-                canvas.height = camaraVideo.videoHeight;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(camaraVideo, 0, 0, canvas.width, canvas.height);
+                const canvas = document.createElement('canvas'); canvas.width = camaraVideo.videoWidth; canvas.height = camaraVideo.videoHeight;
+                const ctx = canvas.getContext('2d'); ctx.drawImage(camaraVideo, 0, 0, canvas.width, canvas.height);
                 const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
-                const a = document.createElement('a');
-                const now = new Date();
+                const a = document.createElement('a'); const now = new Date();
                 const base = `titi_foto_${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}${String(now.getSeconds()).padStart(2,'0')}`;
                 a.href = dataUrl; a.download = base + (rafagaActiva ? `_${indice}.jpg` : '.jpg');
-                document.body.appendChild(a); a.click(); a.remove();
-                return true;
-            } catch(e) { return false; }
+                document.body.appendChild(a); a.click(); a.remove(); return true;
+            } catch(e){ return false; }
         }
-
-        function capturarUnaFotoYcerrar(indice){
-            if(capturando) return;
-            capturando = true;
-            const ok = capturarUnaFoto(indice);
-            camaraMsg.innerText = ok ? '✅ Foto guardada' : 'Error al capturar';
-            setTimeout(()=>{ detenerCamara(); reactivarMicrofonoTrasCamara(); }, 1200);
-        }
-        function capturarFotoManual(){
-            if(capturando) return;
-            capturando = true;
-            const ok = capturarUnaFoto(1);
-            camaraMsg.innerText = ok ? '✅ Foto guardada' : 'Error al capturar la foto';
-            setTimeout(()=>{ detenerCamara(); reactivarMicrofonoTrasCamara(); }, 1200);
-        }
-        async function ejecutarRafaga(){
-            if(capturando) return;
-            capturando = true;
-            for(let i=1; i<=rafagaCantidad; i++){
-                camaraMsg.innerText = `📸 Foto ${i}/${rafagaCantidad}`;
-                capturarUnaFoto(i);
-                if(i < rafagaCantidad) await new Promise(r=>setTimeout(r, rafagaIntervalo));
-            }
-            camaraMsg.innerText = '✅ Ráfaga terminada';
-            setTimeout(()=>{ detenerCamara(); reactivarMicrofonoTrasCamara(); }, 1200);
-        }
+        function capturarUnaFotoYcerrar(indice){ if(capturando) return; capturando = true; const ok = capturarUnaFoto(indice); camaraMsg.innerText = ok ? '✅ Foto guardada' : 'Error al capturar'; setTimeout(()=>{ detenerCamara(); reactivarMicrofonoTrasCamara(); }, 1200); }
+        function capturarFotoManual(){ if(capturando) return; capturando = true; const ok = capturarUnaFoto(1); camaraMsg.innerText = ok ? '✅ Foto guardada' : 'Error al capturar la foto'; setTimeout(()=>{ detenerCamara(); reactivarMicrofonoTrasCamara(); }, 1200); }
+        async function ejecutarRafaga(){ if(capturando) return; capturando = true; for(let i=1; i<=rafagaCantidad; i++){ camaraMsg.innerText = `📸 Foto ${i}/${rafagaCantidad}`; capturarUnaFoto(i); if(i < rafagaCantidad) await new Promise(r=>setTimeout(r, rafagaIntervalo)); } camaraMsg.innerText = '✅ Ráfaga terminada'; setTimeout(()=>{ detenerCamara(); reactivarMicrofonoTrasCamara(); }, 1200); }
 
         btnCapturarFoto.addEventListener('click',(e)=>{ e.stopPropagation(); capturarFotoManual(); });
         btnCerrarCamara.addEventListener('click',(e)=>{ e.stopPropagation(); detenerCamara(); reactivarMicrofonoTrasCamara(); });
 
-        // ==========================================
-        // VISIÓN (HUMAN) — Rostros, emociones y gestos
-        // ==========================================
+        // ===== VISIÓN RÁPIDA (una sola lectura al tocar pantalla) =====
         async function initHuman() {
             if (humanListo) return true;
-            if (typeof Human === 'undefined') {
-                console.warn('Human.js aún no cargó');
-                return false;
-            }
+            if (typeof Human === 'undefined') { console.warn('Human.js no cargó aún'); return false; }
             try {
                 human = new Human.Human(humanConfig);
                 await human.load();
@@ -701,105 +549,59 @@
                 humanListo = true;
                 console.log('✅ Human cargado');
                 return true;
-            } catch (e) {
-                console.error('❌ Error cargando Human:', e);
-                return false;
-            }
+            } catch (e) { console.error('❌ Error cargando Human:', e); return false; }
         }
 
-        async function iniciarCamaraVision() {
-            streamCamaraVision = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
-                audio: false
-            });
-            videoTiti.srcObject = streamCamaraVision;
-            await videoTiti.play();
-        }
-
-        async function bucleDeteccion() {
-            if (!analizandoVision) return;
-            if (videoTiti.readyState === 4 && human && humanListo) {
-                try {
-                    const resultado = await human.detect(videoTiti);
-                    procesarResultadoHuman(resultado);
-                } catch (e) {
-                    console.warn('Error detección:', e);
-                }
-            }
-            requestAnimationFrame(bucleDeteccion);
-        }
-
-        function procesarResultadoHuman(resultado) {
-            if (!resultado || !resultado.face) return;
-            if (hablando) return;
-
-            if (resultado.face.length > 0) {
-                const rostro = resultado.face[0];
-                let emocionDetectada = 'neutral';
-                let maxScore = 0;
-                for (const [emocion, score] of Object.entries(rostro.emotion || {})) {
-                    if (score > maxScore) { maxScore = score; emocionDetectada = emocion; }
-                }
-                const mapa = {
-                    happy: 'feliz',
-                    sad: 'triste',
-                    angry: 'enojado',
-                    surprised: 'sorpresa',
-                    neutral: 'normal',
-                    fearful: 'confundido',
-                    disgusted: 'vomito'
-                };
-                const emocionTiti = mapa[emocionDetectada] || 'normal';
-                const animacion = MAPA_EMOCIONES[emocionTiti] || 'idle';
-                jugarExpresion(animacion);
-            }
-
-            if (resultado.gesture && resultado.gesture.length > 0) {
-                const gesto = resultado.gesture[0];
-                if (gesto.gesture === 'wave' || gesto.gesture === 'five') {
-                    jugarExpresion('wave');
-                }
-            }
-        }
-
-        async function activarModoVision() {
-            if (analizandoVision) return;
-            if (!humanListo) {
-                const ok = await initHuman();
-                if (!ok) {
-                    hablar('No pude cargar mi visión todavía.', 'triste');
-                    return;
-                }
-            }
-            if (camaraActiva) detenerCamara();
+        async function detectarEmocionRapida() {
+            if (leyendoEmocion || camaraActiva) return null;
+            leyendoEmocion = true;
+            let streamRapido = null;
             try {
-                await iniciarCamaraVision();
-                analizandoVision = true;
-                indicadorVision.classList.add('activo');
-                bucleDeteccion();
-                if (timerDesactivarVision) clearTimeout(timerDesactivarVision);
-                timerDesactivarVision = setTimeout(desactivarModoVision, 30000);
+                if (!humanListo) {
+                    const ok = await initHuman();
+                    if (!ok) { leyendoEmocion = false; return null; }
+                }
+                streamRapido = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } },
+                    audio: false
+                });
+                videoTiti.srcObject = streamRapido;
+                await videoTiti.play();
+                await new Promise(r => setTimeout(r, 400));
+
+                const resultado = await human.detect(videoTiti);
+                let emocionTiti = 'normal';
+                if (resultado && resultado.face && resultado.face.length > 0) {
+                    const rostro = resultado.face[0];
+                    let emocionDetectada = 'neutral', maxScore = 0;
+                    for (const [emocion, score] of Object.entries(rostro.emotion || {})) {
+                        if (score > maxScore) { maxScore = score; emocionDetectada = emocion; }
+                    }
+                    const mapa = {
+                        happy: 'feliz',
+                        sad: 'triste',
+                        angry: 'enojado',
+                        surprised: 'sorpresa',
+                        neutral: 'normal',
+                        fearful: 'confundido',
+                        disgusted: 'vomito'
+                    };
+                    emocionTiti = mapa[emocionDetectada] || 'normal';
+                    ultimaEmocionUsuario = emocionTiti;
+                    aplicarEmocion(emocionTiti);
+                }
+                return emocionTiti;
             } catch (e) {
-                console.error(e);
-                hablar('No pude abrir la cámara para mirar.', 'triste');
+                console.warn('No pude detectar emoción:', e);
+                return null;
+            } finally {
+                if (streamRapido) { streamRapido.getTracks().forEach(t => t.stop()); streamRapido = null; }
+                videoTiti.srcObject = null;
+                leyendoEmocion = false;
             }
         }
 
-        function desactivarModoVision() {
-            if (!analizandoVision && !streamCamaraVision) return;
-            analizandoVision = false;
-            indicadorVision.classList.remove('activo');
-            if (timerDesactivarVision) { clearTimeout(timerDesactivarVision); timerDesactivarVision = null; }
-            if (streamCamaraVision) {
-                streamCamaraVision.getTracks().forEach(t => t.stop());
-                streamCamaraVision = null;
-            }
-            if (videoTiti) videoTiti.srcObject = null;
-        }
-
-        // ==========================================
-        // MICRÓFONO Y COMANDOS
-        // ==========================================
+        // ===== MICRÓFONO Y COMANDOS =====
         function iniciarMicrofono(){
             if(enExhibicion || hablando || escuchando || camaraActiva) return;
             const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -822,54 +624,31 @@
                 if(/(modo normal|quita el modo|quitar modo)/.test(t)){ restaurarModoNormal(); hablar('Listo, modo normal.'); return; }
                 if(probarAnimacionPorFrase(texto)){ programarDormirPorInactividad(); return; }
 
-                // ===== Visión (Human) =====
-                if(/(mírame|mirame|quién está|quien esta|activa la visión|activa la vision|mira quién está|mira quien esta)/.test(t)){
-                    activarModoVision();
-                    hablar('Listo, estoy mirando.', 'feliz');
-                    return;
-                }
-                if(/(apaga la visión|apaga la vision|deja de mirar)/.test(t)){
-                    desactivarModoVision();
-                    hablar('Bueno, dejo de mirar.', 'normal');
-                    return;
-                }
-
                 // Batería
                 if(/(cuánta|cuanta|qué|que|cómo está|cómo esta|cuanto).*(batería|bateria|pila|carga)/.test(t) || /batería (tienes|te queda|te queda|cuánta)/.test(t)){
                     obtenerBateria().then(bat => {
-                        if(bat){
-                            mostrarBateriaVisual(bat.nivel, bat.cargando);
-                            const resp = bat.cargando ? `Tengo ${bat.nivel}% de batería y estoy cargando.` : `Tengo ${bat.nivel}% de batería.`;
-                            hablar(resp, bat.nivel < 20 ? 'triste' : 'feliz');
-                        } else {
-                            hablar('No pude leer mi batería.', 'confundido');
-                        }
+                        if(bat){ mostrarBateriaVisual(bat.nivel, bat.cargando); const resp = bat.cargando ? `Tengo ${bat.nivel}% de batería y estoy cargando.` : `Tengo ${bat.nivel}% de batería.`; hablar(resp, bat.nivel < 20 ? 'triste' : 'feliz'); }
+                        else { hablar('No pude leer mi batería.', 'confundido'); }
                     });
                     return;
                 }
 
                 // Linterna
                 if(/(prende|enciende|activa|dame) (la )?linterna/.test(t) || /linterna (on|encendida)/.test(t) || /(prende|enciende|activa) (el )?flash/.test(t)){
-                    toggleTorch().then(ok => {
-                        if(ok) hablar('Linterna encendida.', 'feliz');
-                        else hablar('No pude encender la linterna.', 'triste');
-                    });
+                    toggleTorch().then(ok => { if(ok) hablar('Linterna encendida.', 'feliz'); else hablar('No pude encender la linterna.', 'triste'); });
                     return;
                 }
                 if(/(apaga|quita|desactiva) (la )?linterna/.test(t) || /linterna (off|apagada)/.test(t) || /(apaga|quita|desactiva) (el )?flash/.test(t)){
-                    if(torchActiva){ toggleTorch().then(()=>hablar('Linterna apagada.','normal')); }
-                    else { hablar('La linterna ya está apagada.','normal'); }
+                    if(torchActiva){ toggleTorch().then(()=>hablar('Linterna apagada.','normal')); } else { hablar('La linterna ya está apagada.','normal'); }
                     return;
                 }
 
-                // Alerta urgente (local)
-                if(/(urgente|emergencia|auxilio|necesito ayuda)/.test(t)){
-                    activarAlertaEmergencia();
-                }
+                // Alerta urgente local
+                if(/(urgente|emergencia|auxilio|necesito ayuda)/.test(t)){ activarAlertaEmergencia(); }
 
                 jugarExpresion('think');
                 try {
-                    const respuesta=await fetch(URL_CEREBRO,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texto})});
+                    const respuesta=await fetch(URL_CEREBRO,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texto, emocion_usuario: ultimaEmocionUsuario})});
                     const datos=await respuesta.json();
                     if(datos.detener){ detenerHabla(); return; }
                     if(datos.timer) programarTemporizador(datos.timer);
@@ -879,20 +658,14 @@
                         autoEscuchaPermitida = false;
                         const esRafaga = datos.accion === 'tomar_rafaga';
                         hablar(datos.respuesta || '¡Sonrían!', datos.emocion || 'feliz');
-                        setTimeout(()=>{
-                            iniciarCamara(datos.camara || 'environment', datos.cuenta || 7, esRafaga, datos.cantidad || 1, (datos.intervalo || 1.5) * 1000);
-                        }, 700);
+                        setTimeout(()=>{ iniciarCamara(datos.camara || 'environment', datos.cuenta || 7, esRafaga, datos.cantidad || 1, (datos.intervalo || 1.5) * 1000); }, 700);
                     } else if(datos.accion === 'abrir_camara'){
                         autoEscuchaPermitida = false;
                         hablar(datos.respuesta || 'Abriendo cámara.', datos.emocion || 'feliz');
-                        setTimeout(()=>{
-                            iniciarCamara(datos.camara || 'environment', 0, false, 1, 0);
-                        }, 500);
+                        setTimeout(()=>{ iniciarCamara(datos.camara || 'environment', 0, false, 1, 0); }, 500);
                     } else if(datos.respuesta){
                         hablar(datos.respuesta, datos.emocion || 'normal');
-                    } else {
-                        hablando=false; programarDormirPorInactividad();
-                    }
+                    } else { hablando=false; programarDormirPorInactividad(); }
                 } catch(e){ jugarExpresion('failure'); hablar('No puedo conectar con mi cerebro en la nube.','triste'); }
             };
             reconocimiento.onerror=(event)=>{
@@ -911,13 +684,20 @@
             if(enExhibicion || camaraActiva) return;
             const hablaSintesis = window.speechSynthesis && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
             if(hablando || hablaSintesis){ detenerHabla(); return; }
-            if(!despierto){ despertar(); setTimeout(()=>{ if(despierto && !hablando) iniciarMicrofono(); },650); } else { iniciarMicrofono(); }
+            if(!despierto){
+                despertar();
+                detectarEmocionRapida(); // lectura rápida de expresión
+                setTimeout(()=>{ if(despierto && !hablando) iniciarMicrofono(); },650);
+            } else {
+                detectarEmocionRapida();
+                iniciarMicrofono();
+            }
         });
 
         btnSilencio.addEventListener('click',(e)=>{ e.stopPropagation(); detenerHabla(); });
 
         async function revisarRecordatorios(){
-            if(camaraActiva || analizandoVision) return;
+            if(camaraActiva) return;
             try {
                 const resp=await fetch(URL_RECORDATORIOS);
                 const data=await resp.json();
