@@ -73,6 +73,11 @@
     </style>
 </head>
 <body>
+
+    <video id="video-titi" style="display:none;" playsinline muted></video>
+<canvas id="canvas-titi" style="display:none;"></canvas>
+
+    
     <button id="boton-hablar" aria-label="Hablar con Titi"></button>
     <button id="btn-silencio" aria-label="Detener voz">⏹</button>
     <button id="btn-paleta" aria-label="Cambiar color de Titi">🎨</button>
@@ -125,6 +130,8 @@
     <div id="timer-countdown"></div>
     <div id="estado-extra"></div>
     <div id="texto-ayuda">[ Toca la pantalla para hablar ]</div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/human/dist/human.js"></script>
 
     <script type="module" src="https://cdn.jsdelivr.net/npm/boopface@0.10.3/boopface.js"></script>
     <script>
