@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
+from typing import Optional
 import os, json, random, re, urllib.request
 from datetime import datetime, timedelta, timezone, date
 from google import genai
@@ -129,9 +130,10 @@ REGLA DE RESPUESTA:
 - Responde conciso: máximo 2 oraciones. Sin vueltas.
 - Evita preguntas de vuelta innecesarias.
 - Si piden chiste, adivinanza, cuento, dato curioso o "sorpréndeme", invéntalo o recuérdalo variado y breve.
-- Si piden hablarle a Pablito, usa emoción "bebe" y menciona un animalito diferente con su sonido.
-- Si piden pista del futuro, elige una pista del lore y usa emoción "glitch".
+- Si piden hablarle a Pablito, usa emoción "bebe" y menciona un animalito DIFERENTE cada vez con su sonido (perrito guau, gatito miau, vaca muuu, patito cuac, pollito pío, caballo ííí, ovejita beee, ranita croac, elefante paaa, leoncito grrrr).
+- Si piden pista del futuro, elige UNA de las PISTAS DEL LORE y responde con emoción "glitch".
 - Si piden modo fiesta/navidad/asco, usa emoción "fiesta"/"navidad"/"vomito".
+- Si piden sortear o repartir tareas, elige al azar entre los miembros (Pogua, Carlota, Negra, Bill, Flavita) y las tareas del hogar.
 - Elige emoción VARIADA según contenido: amor, feliz, sorpresa, triste, enojado, presumido, pensando, confundido, guino, saludo, reverencia, afirmar, negar, inspeccionar, sacudida, baile, tierno, divertido.
 - FRASE FAMILIAR: "¿En qué aspecto?" (solo en bromas, máximo una vez por conversación).
 """
@@ -148,7 +150,7 @@ HISTORIAL_CHAT = []
 
 class Pregunta(BaseModel):
     texto: str
-    emocion_usuario: str | None = None
+    emocion_usuario: Optional[str] = None
 
 def limpiar_texto(texto):
     texto = texto.replace("*","").replace("#","").strip()
@@ -357,20 +359,6 @@ def listar_recordatorios():
     items.sort(key=lambda x: x.get("timestamp",0))
     return items
 
-FAMILIA_COMPLETA = {
-    "abuelo_negro": {"nombre":"Carlos","apodo":"Negro","rol":"Abuelo","cumple":"01-01","edad":62,"gustos":"autos, fútbol, Oriente Petrolero","salud":"diabético","tono":"respetuoso, inteligente, humor seco"},
-    "abuela_goyita": {"nombre":"Gregoria","apodo":"Goyita","rol":"Abuela","cumple":"09-03","edad":63,"gustos":"maestra, joyas, escuchar a todos","salud":"artritis","tono":"cariñoso, pausado"},
-    "pogua": {"nombre":"Luis Carlos","apodo":"Pogua","rol":"Hermano mayor","cumple":"17-09","edad":41,"gustos":"fútbol, Oriente Petrolero, Selección Boliviana","salud":"ninguna","tono":"compañero de equipo"},
-    "gorda": {"nombre":"Mariela","apodo":"Gorda","rol":"Hermana mayor","cumple":"09-02","edad":40,"gustos":"ropa, casa limpia, comunicación social","salud":"ninguna","tono":"organizado, servicial"},
-    "carlota": {"nombre":"Carla","apodo":"Carlota","rol":"Hermana del medio","cumple":"24-11","edad":38,"gustos":"manualidades, inglés, administrar la casa","salud":"ninguna","tono":"eficiente, práctica"},
-    "negra": {"nombre":"Maira","apodo":"Negra","rol":"Hermana menor","cumple":"01-01","edad":37,"gustos":"política, redes sociales, hacer todo sola","salud":"ninguna","tono":"directo, respetuoso, sin infantilizar"},
-    "bill": {"nombre":"Carlos","apodo":"Bill","rol":"Hermano menor (creador)","cumple":"18-04","edad":31,"gustos":"tecnología, historia, datos curiosos, Oriente Petrolero","salud":"ninguna","tono":"cómplice tecnológico, curioso"},
-    "flavita": {"nombre":"Flavia","apodo":"Flavita","rol":"Nieta mayor","cumple":"21-07","edad":15,"gustos":"maquillaje, moda, guitarra acústica","salud":"ninguna","tono":"relajado, amistoso"},
-    "nachita": {"nombre":"Mia Nazaret","apodo":"Nachita","rol":"Nieta del medio","cumple":"31-07","edad":11,"gustos":"K-pop, violín, baile","salud":"ninguna","tono":"juguetón, rápido, amistoso"},
-    "pablito": {"nombre":"Luis Pablo","apodo":"Pablito","rol":"Nieto menor","cumple":"02-10","edad":"2 años y medio","gustos":"pelota, caminar, canciones infantiles, animales, números","salud":"ninguna","tono":"modo bebé: voz suave, verde, canciones"},
-    "bebo": {"nombre":"Alan","apodo":"Bebo","rol":"Esposo de Mariela","cumple":"05-06","edad":38,"gustos":"periodismo deportivo, comunicación social","salud":"ninguna","tono":"deportivo, directo"}
-}
-
 @app.get("/", response_class=HTMLResponse)
 def leer_cara():
     with open("index.html","r",encoding="utf-8") as f: return f.read()
@@ -417,6 +405,7 @@ def recordatorios_pendientes():
 def preguntar(p: Pregunta):
     texto = p.texto.strip()
     t = texto.lower()
+    emocion_usuario = (p.emocion_usuario or "normal").strip().lower()
 
     if any(k in t for k in ["cállate","callate","silencio","para de hablar","detente","basta titi"]):
         return {"respuesta":"","emocion":"normal","detener":True}
@@ -436,12 +425,10 @@ def preguntar(p: Pregunta):
 
     # Cámara / fotos / ráfaga
     if not negado:
-        # Detectar "X fotos" o modo ráfaga
         m_fotos = re.search(r'(?:saca|toma|haz)\s+(\d+)\s+fotos?', t)
         if ("rafaga" in t or "ráfaga" in t) or m_fotos:
             cantidad = 5
-            if m_fotos:
-                cantidad = max(2, min(10, int(m_fotos.group(1))))
+            if m_fotos: cantidad = max(2, min(10, int(m_fotos.group(1))))
             camara = "user" if any(w in t for w in ["frontal","selfie","delantera"]) else "environment"
             return {"respuesta": f"Modo ráfaga activado: {cantidad} fotos. ¡Sonrían!","emocion":"feliz",
                     "accion":"tomar_rafaga","cuenta":7,"camara":camara,"cantidad":cantidad,"intervalo":1.5}
@@ -454,7 +441,7 @@ def preguntar(p: Pregunta):
             camara = "user" if any(w in t for w in ["frontal","selfie","delantera"]) else "environment"
             return {"respuesta":"Abriendo la cámara.","emocion":"feliz","accion":"abrir_camara","camara":camara}
 
-    # Listar recordatorios
+    # Listar recordatorios bajo pedido
     if not negado and any(k in t for k in ["recordatorio","recordatorios","alarma","alarmas"]) and any(k in t for k in ["muestra","muéstrame","muestrame","ver","lista","tengo","pendientes","qué","que","cuáles","cuales"]):
         recs = listar_recordatorios()
         if not recs:
@@ -519,7 +506,7 @@ def preguntar(p: Pregunta):
             guardar_lista(nombre, [])
             return {"respuesta": f"Listo, vacié la lista {nombre}.","emocion":"feliz"}
 
-    # Temporizador
+    # Temporizador flexible
     if not negado:
         m = re.search(r'temporizador(?:\s+de)?\s*(?:(\d+)\s*(?:minutos?|min))?\s*(?:y\s*)?(?:(\d+)\s*(?:segundos?|seg))?', t)
         if m and (m.group(1) or m.group(2)):
@@ -530,13 +517,21 @@ def preguntar(p: Pregunta):
         if "modo concentración" in t or "modo concentracion" in t:
             return {"respuesta":"Modo concentración por 25 minutos.","emocion":"normal","timer":1500}
 
-    # Contexto externo
+    # Contexto externo (clima / noticias)
     contexto_extra = ""
     if not negado:
         if any(k in t for k in ["clima","tiempo"]):
             contexto_extra += f"DATOS DEL CLIMA ACTUAL: {obtener_clima()}\n"
         if any(k in t for k in ["noticias","actualidad","últimas noticias","ultimas noticias"]):
             contexto_extra += f"DATOS DE NOTICIAS ACTUALES: {obtener_noticias()}\n"
+
+    # Hint de emoción del usuario (si no es normal)
+    emocion_linea = ""
+    if emocion_usuario and emocion_usuario not in ("normal", "neutral", ""):
+        emocion_linea = (f"- El usuario se ve {emocion_usuario}. "
+                         "Adapta tu tono al ánimo que percibes: "
+                         "triste -> cálido y suave; feliz -> animado; enojado -> calmado; "
+                         "sorpresa -> comparte asombro; confundido -> explica con calma.\n")
 
     familia_fb = leer_familia()
     familia_texto = formatear_familia_para_prompt(familia_fb)
@@ -562,15 +557,27 @@ def preguntar(p: Pregunta):
     Instrucciones finales:
     - Responde con tu personalidad de niño robot, conciso (máximo 2 oraciones), sin vueltas.
     - Usa los DATOS DE LA FAMILIA textualmente para edad, cumpleaños, días faltantes, gustos y salud.
-    - Elige emoción VARIADA según el contenido.
+    {emocion_linea}- Elige emoción VARIADA según el contenido.
     - Devuelve SOLO un JSON válido: {{"respuesta":"...","emocion":"..."}}
     - Emociones: normal, feliz, sorpresa, amor, enojado, triste, confundido, pensando, guino, presumido, saludo, reverencia, afirmar, negar, inspeccionar, sacudida, baile, tierno, divertido, fiesta, navidad, bebe, vomito, glitch.
-    -emocion_usuario = p.emocion_usuario or "normal"
 
-        El usuario se ve: {emocion_usuario}
     Usuario dice: {texto}
     """
     crudo = pensar_ia(prompt)
     resp, emoc = parsear_json_ia(crudo, "Ups, tuve un pequeño cortocircuito. ¿Me repites?")
     agregar_historial(texto, resp)
     return {"respuesta": resp, "emocion": emoc}
+
+FAMILIA_COMPLETA = {
+    "abuelo_negro": {"nombre":"Carlos","apodo":"Negro","rol":"Abuelo","cumple":"01-01","edad":62,"gustos":"autos, fútbol, Oriente Petrolero","salud":"diabético","tono":"respetuoso, inteligente, humor seco"},
+    "abuela_goyita": {"nombre":"Gregoria","apodo":"Goyita","rol":"Abuela","cumple":"09-03","edad":63,"gustos":"maestra, joyas, escuchar a todos","salud":"artritis","tono":"cariñoso, pausado"},
+    "pogua": {"nombre":"Luis Carlos","apodo":"Pogua","rol":"Hermano mayor","cumple":"17-09","edad":41,"gustos":"fútbol, Oriente Petrolero, Selección Boliviana","salud":"ninguna","tono":"compañero de equipo"},
+    "gorda": {"nombre":"Mariela","apodo":"Gorda","rol":"Hermana mayor","cumple":"09-02","edad":40,"gustos":"ropa, casa limpia, comunicación social","salud":"ninguna","tono":"organizado, servicial"},
+    "carlota": {"nombre":"Carla","apodo":"Carlota","rol":"Hermana del medio","cumple":"24-11","edad":38,"gustos":"manualidades, inglés, administrar la casa","salud":"ninguna","tono":"eficiente, práctica"},
+    "negra": {"nombre":"Maira","apodo":"Negra","rol":"Hermana menor","cumple":"01-01","edad":37,"gustos":"política, redes sociales, hacer todo sola","salud":"ninguna","tono":"directo, respetuoso, sin infantilizar"},
+    "bill": {"nombre":"Carlos","apodo":"Bill","rol":"Hermano menor (creador)","cumple":"18-04","edad":31,"gustos":"tecnología, historia, datos curiosos, Oriente Petrolero","salud":"ninguna","tono":"cómplice tecnológico, curioso"},
+    "flavita": {"nombre":"Flavia","apodo":"Flavita","rol":"Nieta mayor","cumple":"21-07","edad":15,"gustos":"maquillaje, moda, guitarra acústica","salud":"ninguna","tono":"relajado, amistoso"},
+    "nachita": {"nombre":"Mia Nazaret","apodo":"Nachita","rol":"Nieta del medio","cumple":"31-07","edad":11,"gustos":"K-pop, violín, baile","salud":"ninguna","tono":"juguetón, rápido, amistoso"},
+    "pablito": {"nombre":"Luis Pablo","apodo":"Pablito","rol":"Nieto menor","cumple":"02-10","edad":"2 años y medio","gustos":"pelota, caminar, canciones infantiles, animales, números","salud":"ninguna","tono":"modo bebé: voz suave, verde, canciones"},
+    "bebo": {"nombre":"Alan","apodo":"Bebo","rol":"Esposo de Mariela","cumple":"05-06","edad":38,"gustos":"periodismo deportivo, comunicación social","salud":"ninguna","tono":"deportivo, directo"}
+}
