@@ -9,6 +9,10 @@
     <link rel="manifest" href="/manifest.json">
     <link rel="apple-touch-icon" href="/icono.png">
     <title>Titi</title>
+
+    <!-- Human.js (visión). Debe cargarse ANTES de BoopFace -->
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/human/dist/human.js"></script>
+
     <style>
         html, body { background:#000; margin:0; padding:0; width:100vw; height:100vh; display:flex; justify-content:center; align-items:center; overflow:hidden; touch-action:none; user-select:none; font-family:monospace; }
         #avatar { opacity:0.25; transition: opacity .6s ease, transform .45s ease; width:74vmin; height:74vmin; max-width:620px; max-height:620px; z-index:12; }
@@ -26,6 +30,9 @@
         #btn-paleta:active { opacity:.9; }
         #texto-ayuda { color:#A9C7D9; position:absolute; bottom:14px; font-size:14px; opacity:.75; z-index:15; text-align:center; }
         #estado-extra { color:#A9C7D9; position:absolute; top:6px; left:0; width:100%; font-size:13px; opacity:.92; z-index:16; text-align:center; padding:0 68px; box-sizing:border-box; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        #indicador-vision { display:none; position:absolute; top:44px; left:50%; transform:translateX(-50%); background:rgba(0,229,255,.15); border:1px solid #00E5FF; color:#00E5FF; font-size:12px; padding:4px 12px; border-radius:12px; letter-spacing:2px; z-index:45; animation:pulsoVision 1.5s infinite ease-in-out; }
+        #indicador-vision.activo { display:block; }
+        @keyframes pulsoVision { 0%,100% { opacity:0.5; } 50% { opacity:1; } }
         #timer-countdown { display:none; position:absolute; bottom:46px; left:50%; transform:translateX(-50%); color:#FF3B3B; font-size:20px; font-weight:bold; opacity:.95; z-index:30; letter-spacing:2px; text-shadow:0 0 10px rgba(255,0,0,.6); animation:pulsoTimer 1s infinite ease-in-out; }
         @keyframes pulsoTimer { 0%,100% { transform:translateX(-50%) scale(1); } 50% { transform:translateX(-50%) scale(1.08); } }
         #nieve { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; display:none; z-index:3; }
@@ -73,14 +80,12 @@
     </style>
 </head>
 <body>
-
-    <video id="video-titi" style="display:none;" playsinline muted></video>
-<canvas id="canvas-titi" style="display:none;"></canvas>
-
-    
     <button id="boton-hablar" aria-label="Hablar con Titi"></button>
     <button id="btn-silencio" aria-label="Detener voz">⏹</button>
     <button id="btn-paleta" aria-label="Cambiar color de Titi">🎨</button>
+
+    <!-- Video oculto para el análisis de Human (no se ve, pero está activo cuando se usa la visión) -->
+    <video id="video-titi" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1;" playsinline muted></video>
 
     <div id="nieve"></div>
     <div id="efectos-navidad"></div>
@@ -107,6 +112,8 @@
         <div id="clima-siesta">Cargando clima...</div>
     </div>
 
+    <div id="indicador-vision">🔍 MIRANDO</div>
+
     <div id="panel-bateria">
         <div id="bateria-icono"><div id="bateria-nivel"></div></div>
         <div id="bateria-texto">--%</div>
@@ -131,11 +138,10 @@
     <div id="estado-extra"></div>
     <div id="texto-ayuda">[ Toca la pantalla para hablar ]</div>
 
-    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/human/dist/human.js"></script>
-
     <script type="module" src="https://cdn.jsdelivr.net/npm/boopface@0.10.3/boopface.js"></script>
     <script>
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(reg=>reg.update());
+
         const avatar = document.getElementById('avatar');
         const boton = document.getElementById('boton-hablar');
         const btnSilencio = document.getElementById('btn-silencio');
@@ -162,6 +168,8 @@
         const camaraMsg = document.getElementById('camara-msg');
         const btnCapturarFoto = document.getElementById('btn-capturar-foto');
         const btnCerrarCamara = document.getElementById('btn-cerrar-camara');
+        const videoTiti = document.getElementById('video-titi');
+        const indicadorVision = document.getElementById('indicador-vision');
 
         let hablando=false, despierto=false, escuchando=false, reconocimiento=null, enExhibicion=false;
         let modoActivo=null, timerModo=null, ignorarOnEnd=false, autoEscuchaPermitida=true;
@@ -182,6 +190,35 @@
         let bateriaWarned = false, bateriaListenerIniciado = false;
         let permisosInicialesHechos = false;
         let timerOcultarBateria = null;
+
+        // ===== Visión (Human) =====
+        let human = null;
+        let humanListo = false;
+        let analizandoVision = false;
+        let streamCamaraVision = null;
+        let timerDesactivarVision = null;
+
+        const humanConfig = {
+            modelBasePath: 'https://vladmandic.github.io/human-models/models/',
+            backend: 'webgl',
+            filter: { enabled: true, flip: true },
+            face: {
+                enabled: true,
+                detector: { rotation: true },
+                mesh: { enabled: false },
+                iris: { enabled: false },
+                emotion: { enabled: true },
+                age: { enabled: true },
+                gender: { enabled: true },
+                embedding: { enabled: true }
+            },
+            hand: {
+                enabled: true,
+                gesture: { enabled: true }
+            },
+            body: { enabled: false },
+            object: { enabled: false }
+        };
 
         const TIEMPO_CABEZADA_MS=45000, TIEMPO_DORMIR_MS=60000;
         const URL_CEREBRO = "https://titi-brain.onrender.com/preguntar";
@@ -540,6 +577,9 @@
             window.__panelRecTimer=setTimeout(()=>{ panelRecordatorios.classList.remove('activo'); document.body.classList.remove('mostrar-panel'); }, 20000);
         }
 
+        // ==========================================
+        // CÁMARA FOTOGRÁFICA (normal / ráfaga)
+        // ==========================================
         function detenerCamara(){
             if(cuentaCamaraInterval){ clearInterval(cuentaCamaraInterval); cuentaCamaraInterval=null; }
             if(streamCamara){ streamCamara.getTracks().forEach(t=>t.stop()); streamCamara=null; }
@@ -555,6 +595,7 @@
 
         async function iniciarCamara(camara, cuentaAuto, esRafaga=false, cantidad=1, intervalo=1500){
             detenerSOS();
+            desactivarModoVision();
             if(torchActiva || torchStream){
                 try{ await setTorch(false); }catch(e){}
                 detenerTorchStream();
@@ -622,7 +663,6 @@
             camaraMsg.innerText = ok ? '✅ Foto guardada' : 'Error al capturar';
             setTimeout(()=>{ detenerCamara(); reactivarMicrofonoTrasCamara(); }, 1200);
         }
-
         function capturarFotoManual(){
             if(capturando) return;
             capturando = true;
@@ -630,7 +670,6 @@
             camaraMsg.innerText = ok ? '✅ Foto guardada' : 'Error al capturar la foto';
             setTimeout(()=>{ detenerCamara(); reactivarMicrofonoTrasCamara(); }, 1200);
         }
-
         async function ejecutarRafaga(){
             if(capturando) return;
             capturando = true;
@@ -646,6 +685,121 @@
         btnCapturarFoto.addEventListener('click',(e)=>{ e.stopPropagation(); capturarFotoManual(); });
         btnCerrarCamara.addEventListener('click',(e)=>{ e.stopPropagation(); detenerCamara(); reactivarMicrofonoTrasCamara(); });
 
+        // ==========================================
+        // VISIÓN (HUMAN) — Rostros, emociones y gestos
+        // ==========================================
+        async function initHuman() {
+            if (humanListo) return true;
+            if (typeof Human === 'undefined') {
+                console.warn('Human.js aún no cargó');
+                return false;
+            }
+            try {
+                human = new Human.Human(humanConfig);
+                await human.load();
+                await human.warmup();
+                humanListo = true;
+                console.log('✅ Human cargado');
+                return true;
+            } catch (e) {
+                console.error('❌ Error cargando Human:', e);
+                return false;
+            }
+        }
+
+        async function iniciarCamaraVision() {
+            streamCamaraVision = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+                audio: false
+            });
+            videoTiti.srcObject = streamCamaraVision;
+            await videoTiti.play();
+        }
+
+        async function bucleDeteccion() {
+            if (!analizandoVision) return;
+            if (videoTiti.readyState === 4 && human && humanListo) {
+                try {
+                    const resultado = await human.detect(videoTiti);
+                    procesarResultadoHuman(resultado);
+                } catch (e) {
+                    console.warn('Error detección:', e);
+                }
+            }
+            requestAnimationFrame(bucleDeteccion);
+        }
+
+        function procesarResultadoHuman(resultado) {
+            if (!resultado || !resultado.face) return;
+            if (hablando) return;
+
+            if (resultado.face.length > 0) {
+                const rostro = resultado.face[0];
+                let emocionDetectada = 'neutral';
+                let maxScore = 0;
+                for (const [emocion, score] of Object.entries(rostro.emotion || {})) {
+                    if (score > maxScore) { maxScore = score; emocionDetectada = emocion; }
+                }
+                const mapa = {
+                    happy: 'feliz',
+                    sad: 'triste',
+                    angry: 'enojado',
+                    surprised: 'sorpresa',
+                    neutral: 'normal',
+                    fearful: 'confundido',
+                    disgusted: 'vomito'
+                };
+                const emocionTiti = mapa[emocionDetectada] || 'normal';
+                const animacion = MAPA_EMOCIONES[emocionTiti] || 'idle';
+                jugarExpresion(animacion);
+            }
+
+            if (resultado.gesture && resultado.gesture.length > 0) {
+                const gesto = resultado.gesture[0];
+                if (gesto.gesture === 'wave' || gesto.gesture === 'five') {
+                    jugarExpresion('wave');
+                }
+            }
+        }
+
+        async function activarModoVision() {
+            if (analizandoVision) return;
+            if (!humanListo) {
+                const ok = await initHuman();
+                if (!ok) {
+                    hablar('No pude cargar mi visión todavía.', 'triste');
+                    return;
+                }
+            }
+            if (camaraActiva) detenerCamara();
+            try {
+                await iniciarCamaraVision();
+                analizandoVision = true;
+                indicadorVision.classList.add('activo');
+                bucleDeteccion();
+                if (timerDesactivarVision) clearTimeout(timerDesactivarVision);
+                timerDesactivarVision = setTimeout(desactivarModoVision, 30000);
+            } catch (e) {
+                console.error(e);
+                hablar('No pude abrir la cámara para mirar.', 'triste');
+            }
+        }
+
+        function desactivarModoVision() {
+            if (!analizandoVision && !streamCamaraVision) return;
+            analizandoVision = false;
+            indicadorVision.classList.remove('activo');
+            if (timerDesactivarVision) { clearTimeout(timerDesactivarVision); timerDesactivarVision = null; }
+            if (streamCamaraVision) {
+                streamCamaraVision.getTracks().forEach(t => t.stop());
+                streamCamaraVision = null;
+            }
+            if (videoTiti) videoTiti.srcObject = null;
+        }
+
+        // ==========================================
+        // MICRÓFONO Y COMANDOS
+        // ==========================================
         function iniciarMicrofono(){
             if(enExhibicion || hablando || escuchando || camaraActiva) return;
             const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -668,6 +822,19 @@
                 if(/(modo normal|quita el modo|quitar modo)/.test(t)){ restaurarModoNormal(); hablar('Listo, modo normal.'); return; }
                 if(probarAnimacionPorFrase(texto)){ programarDormirPorInactividad(); return; }
 
+                // ===== Visión (Human) =====
+                if(/(mírame|mirame|quién está|quien esta|activa la visión|activa la vision|mira quién está|mira quien esta)/.test(t)){
+                    activarModoVision();
+                    hablar('Listo, estoy mirando.', 'feliz');
+                    return;
+                }
+                if(/(apaga la visión|apaga la vision|deja de mirar)/.test(t)){
+                    desactivarModoVision();
+                    hablar('Bueno, dejo de mirar.', 'normal');
+                    return;
+                }
+
+                // Batería
                 if(/(cuánta|cuanta|qué|que|cómo está|cómo esta|cuanto).*(batería|bateria|pila|carga)/.test(t) || /batería (tienes|te queda|te queda|cuánta)/.test(t)){
                     obtenerBateria().then(bat => {
                         if(bat){
@@ -681,6 +848,7 @@
                     return;
                 }
 
+                // Linterna
                 if(/(prende|enciende|activa|dame) (la )?linterna/.test(t) || /linterna (on|encendida)/.test(t) || /(prende|enciende|activa) (el )?flash/.test(t)){
                     toggleTorch().then(ok => {
                         if(ok) hablar('Linterna encendida.', 'feliz');
@@ -694,6 +862,7 @@
                     return;
                 }
 
+                // Alerta urgente (local)
                 if(/(urgente|emergencia|auxilio|necesito ayuda)/.test(t)){
                     activarAlertaEmergencia();
                 }
@@ -748,7 +917,7 @@
         btnSilencio.addEventListener('click',(e)=>{ e.stopPropagation(); detenerHabla(); });
 
         async function revisarRecordatorios(){
-            if(camaraActiva) return;
+            if(camaraActiva || analizandoVision) return;
             try {
                 const resp=await fetch(URL_RECORDATORIOS);
                 const data=await resp.json();
