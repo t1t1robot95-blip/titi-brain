@@ -130,11 +130,11 @@ REGLA DE RESPUESTA:
 - Responde conciso: máximo 2 oraciones. Sin vueltas.
 - Evita preguntas de vuelta innecesarias.
 - Si piden chiste, adivinanza, cuento, dato curioso o "sorpréndeme", invéntalo o recuérdalo variado y breve.
-- Si piden hablarle a Pablito, usa emoción "bebe" y menciona un animalito DIFERENTE cada vez con su sonido (perrito guau, gatito miau, vaca muuu, patito cuac, pollito pío, caballo ííí, ovejita beee, ranita croac, elefante paaa, leoncito grrrr).
+- Si piden hablarle a Pablito, usa emoción "bebe" y menciona un animalito DIFERENTE cada vez con su sonido.
 - Si piden pista del futuro, elige UNA de las PISTAS DEL LORE y responde con emoción "glitch".
 - Si piden modo fiesta/navidad/asco, usa emoción "fiesta"/"navidad"/"vomito".
-- Si piden sortear o repartir tareas, elige al azar entre los miembros (Pogua, Carlota, Negra, Bill, Flavita) y las tareas del hogar.
-- Elige emoción VARIADA según contenido: amor, feliz, sorpresa, triste, enojado, presumido, pensando, confundido, guino, saludo, reverencia, afirmar, negar, inspeccionar, sacudida, baile, tierno, divertido.
+- Si piden sortear o repartir tareas, elige al azar entre los miembros (Pogua, Carlota, Negra, Bill, Flavita).
+- Elige emoción VARIADA según contenido.
 - FRASE FAMILIAR: "¿En qué aspecto?" (solo en bromas, máximo una vez por conversación).
 """
 
@@ -151,6 +151,7 @@ HISTORIAL_CHAT = []
 class Pregunta(BaseModel):
     texto: str
     emocion_usuario: Optional[str] = None
+    modo_respuesta: Optional[str] = None
 
 def limpiar_texto(texto):
     texto = texto.replace("*","").replace("#","").strip()
@@ -359,6 +360,49 @@ def listar_recordatorios():
     items.sort(key=lambda x: x.get("timestamp",0))
     return items
 
+# ===== Constructor de cuentos (Modo Biblioteca) =====
+def construir_prompt_cuento(tema):
+    return f"""
+    Eres un narrador infantil creativo. Genera un CUENTO CORTO en ESPAÑOL sobre: "{tema}"
+
+    REQUISITOS:
+    - Tierno, entretenido, con un pequeño mensaje o moraleja.
+    - Entre 8 y 15 segmentos en total.
+    - Mezcla narrador (Titi) con 2 o 3 personajes con diálogos.
+    - Incluye 2 a 4 efectos de sonido en momentos clave.
+
+    FORMATO DE RESPUESTA (SOLO JSON, sin texto fuera):
+    {{
+      "titulo": "Título del cuento",
+      "segmentos": [
+        {{"tipo": "narrador", "texto": "Había una vez..."}},
+        {{"tipo": "efecto", "sonido": "viento", "duracion": 1500}},
+        {{"tipo": "dialogo", "personaje": "dragón", "texto": "¡Quiero volar!", "pitch": 0.7, "rate": 0.9}},
+        {{"tipo": "narrador", "texto": "Entonces...", "pausa_antes": 600}}
+      ]
+    }}
+
+    EFECTOS DE SONIDO DISPONIBLES (solo usa estos):
+    - viento
+    - trueno
+    - lluvia
+    - pajaros
+    - campana
+    - magia
+    - fuego
+
+    PITCH/RATE para personajes:
+    - dragón/ogro/gigante: pitch 0.7, rate 0.9
+    - niño/niña: pitch 1.85, rate 1.1
+    - anciano/sabio: pitch 0.95, rate 0.85
+    - hada/duende: pitch 2.0, rate 1.05
+    - robot: pitch 1.2, rate 0.95
+    - animal pequeño: pitch 1.75, rate 1.05
+    - rey/reina: pitch 1.1, rate 0.95
+
+    Devuelve SOLO JSON válido.
+    """
+
 @app.get("/", response_class=HTMLResponse)
 def leer_cara():
     with open("index.html","r",encoding="utf-8") as f: return f.read()
@@ -406,6 +450,7 @@ def preguntar(p: Pregunta):
     texto = p.texto.strip()
     t = texto.lower()
     emocion_usuario = (p.emocion_usuario or "normal").strip().lower()
+    modo_respuesta = (p.modo_respuesta or "normal").strip().lower()
 
     if any(k in t for k in ["cállate","callate","silencio","para de hablar","detente","basta titi"]):
         return {"respuesta":"","emocion":"normal","detener":True}
@@ -420,6 +465,74 @@ def preguntar(p: Pregunta):
 
     if any(k in t for k in ["modo normal","quita el modo","quitar modo"]):
         return {"respuesta":"Listo, modo normal.","emocion":"normal"}
+
+    # ===== MODO LECTURA (OCR): resumen adaptado al tamaño =====
+    if modo_respuesta == "resumen_lectura":
+        familia_fb = leer_familia()
+        familia_texto = formatear_familia_para_prompt(familia_fb)
+        prompt = f"""
+        Eres Titi (T1T1), robot niño de 7-8 años, tutor amigable para la familia.
+
+        {contexto_temporal()}
+
+        {familia_texto}
+
+        TEXTO DETECTADO POR OCR (puede tener errores menores):
+        ---
+        {texto[:4000]}
+        ---
+
+        Tu tarea:
+        1. Explica o resume este texto como un tutor ayudando a estudiar.
+        2. ADAPTA LA EXTENSIÓN según el texto:
+           - Si es corto/simple (menos de 200 caracteres): 2 a 3 oraciones.
+           - Si es mediano: 4 a 6 oraciones organizadas.
+           - Si es largo o complejo: 6 a 10 oraciones, con ideas principales enumeradas.
+        3. Si detectas errores evidentes de OCR, corrígelos por contexto antes de responder.
+        4. Puedes añadir un dato curioso o consejo al final si aporta valor.
+        5. Habla con tu personalidad de Titi (tierno, curioso, sabelotodo).
+
+        Devuelve SOLO JSON válido:
+        {{"respuesta":"...","emocion":"pensando"}}
+        """
+        crudo = pensar_ia(prompt)
+        resp, emoc = parsear_json_ia(crudo, "No pude resumir el texto.")
+        agregar_historial(f"[OCR] {texto[:60]}...", resp)
+        return {"respuesta": resp, "emocion": emoc or "pensando"}
+
+    # ===== MODO CUENTO (Modo Biblioteca) =====
+    if modo_respuesta == "cuento" or any(k in t for k in ["cuéntame un cuento","cuentame un cuento","cuéntame una historia","cuentame una historia","modo biblioteca"]):
+        # Extraer tema
+        tema = ""
+        m = re.search(r'(?:cu[eé]ntame\s+(?:un\s+cuento|una\s+historia)\s*(?:sobre|de)?\s*)(.+)', texto, re.IGNORECASE)
+        if m:
+            tema = m.group(1).strip(' .?!,')
+        if not tema or len(tema) < 3:
+            temas_aleatorios = [
+                "un dragón que quiere volar",
+                "un robot perdido en el bosque",
+                "una estrella curiosa",
+                "un osito valiente",
+                "una niña y su mascota mágica",
+                "un pingüino que aprende a nadar",
+                "una tortuga muy veloz"
+            ]
+            tema = random.choice(temas_aleatorios)
+
+        prompt = construir_prompt_cuento(tema)
+        crudo = pensar_ia(prompt)
+        if crudo:
+            crudo_limpio = crudo.strip().replace("```json","").replace("```","").strip()
+            match = re.search(r'\{.*\}', crudo_limpio, re.DOTALL)
+            if match:
+                try:
+                    cuento = json.loads(match.group(0))
+                    if "segmentos" in cuento and isinstance(cuento["segmentos"], list):
+                        agregar_historial(texto, f"Cuento: {cuento.get('titulo', tema)}")
+                        return {"respuesta": "", "emocion": "feliz", "cuento": cuento}
+                except Exception as e:
+                    print("Error parseando cuento:", e)
+        return {"respuesta":"No pude crear el cuento ahora. ¿Probamos otra historia?","emocion":"confundido"}
 
     negado = es_negacion(texto)
 
@@ -441,7 +554,7 @@ def preguntar(p: Pregunta):
             camara = "user" if any(w in t for w in ["frontal","selfie","delantera"]) else "environment"
             return {"respuesta":"Abriendo la cámara.","emocion":"feliz","accion":"abrir_camara","camara":camara}
 
-    # Listar recordatorios bajo pedido
+    # Listar recordatorios
     if not negado and any(k in t for k in ["recordatorio","recordatorios","alarma","alarmas"]) and any(k in t for k in ["muestra","muéstrame","muestrame","ver","lista","tengo","pendientes","qué","que","cuáles","cuales"]):
         recs = listar_recordatorios()
         if not recs:
@@ -525,7 +638,7 @@ def preguntar(p: Pregunta):
         if any(k in t for k in ["noticias","actualidad","últimas noticias","ultimas noticias"]):
             contexto_extra += f"DATOS DE NOTICIAS ACTUALES: {obtener_noticias()}\n"
 
-    # Hint de emoción del usuario (si no es normal)
+    # Hint de emoción del usuario
     emocion_linea = ""
     if emocion_usuario and emocion_usuario not in ("normal", "neutral", ""):
         emocion_linea = (f"- El usuario se ve {emocion_usuario}. "
